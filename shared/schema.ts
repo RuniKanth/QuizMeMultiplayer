@@ -1,18 +1,82 @@
-import { sql } from "drizzle-orm";
-import { pgTable, text, varchar } from "drizzle-orm/pg-core";
-import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-export const users = pgTable("users", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+// Game State Types
+export type GamePhase = 
+  | "lobby" 
+  | "topic_reveal" 
+  | "countdown" 
+  | "quiz" 
+  | "results";
+
+// Topic Bank
+export const TOPIC_BANK = [
+  "Current News",
+  "Sports",
+  "Entertainment",
+  "Lifestyle",
+  "History",
+  "Geography",
+  "Civics",
+  "Technology",
+  "Business",
+  "Stock Market"
+] as const;
+
+// Player Schema
+export const playerSchema = z.object({
+  id: z.string(),
+  name: z.string().min(1).max(50),
+  score: z.number().default(0),
+  answers: z.record(z.string(), z.string()).default({}), // questionId -> playerAnswer
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
+export type Player = z.infer<typeof playerSchema>;
+
+export const insertPlayerSchema = playerSchema.omit({ id: true, score: true, answers: true });
+export type InsertPlayer = z.infer<typeof insertPlayerSchema>;
+
+// Question Schema
+export const questionSchema = z.object({
+  id: z.string(),
+  question: z.string(),
+  correctAnswer: z.string(),
 });
 
-export type InsertUser = z.infer<typeof insertUserSchema>;
-export type User = typeof users.$inferSelect;
+export type Question = z.infer<typeof questionSchema>;
+
+// Answer Submission Schema
+export const answerSubmissionSchema = z.object({
+  playerId: z.string(),
+  questionId: z.string(),
+  answer: z.string(),
+});
+
+export type AnswerSubmission = z.infer<typeof answerSubmissionSchema>;
+
+// Game State Schema
+export const gameStateSchema = z.object({
+  phase: z.enum(["lobby", "topic_reveal", "countdown", "quiz", "results"]),
+  players: z.array(playerSchema),
+  selectedTopics: z.array(z.string()).default([]),
+  questions: z.array(questionSchema).default([]),
+  quizStartTime: z.number().nullable().default(null),
+  countdownStartTime: z.number().nullable().default(null),
+});
+
+export type GameState = z.infer<typeof gameStateSchema>;
+
+// WebSocket Message Types
+export type WSClientMessage = 
+  | { type: "join"; playerName: string }
+  | { type: "submit_answer"; playerId: string; questionId: string; answer: string }
+  | { type: "start_game" };
+
+export type WSServerMessage = 
+  | { type: "game_state"; state: GameState }
+  | { type: "error"; message: string }
+  | { type: "player_joined"; player: Player }
+  | { type: "topics_selected"; topics: string[] }
+  | { type: "countdown_start"; startTime: number }
+  | { type: "quiz_start"; questions: Omit<Question, "correctAnswer">[]; startTime: number }
+  | { type: "answer_result"; playerId: string; questionId: string; correct: boolean; newScore: number }
+  | { type: "game_end"; winners: Player[] };
