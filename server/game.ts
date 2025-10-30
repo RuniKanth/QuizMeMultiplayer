@@ -19,6 +19,19 @@ export class GameManager {
   }
 
   getState(): GameState {
+    // Return state with questions stripped of correct answers for security
+    return {
+      ...this.state,
+      questions: this.state.questions.map(({ id, question }) => ({ 
+        id, 
+        question, 
+        correctAnswer: "" 
+      })),
+    };
+  }
+
+  // Get raw state with answers (only for internal use)
+  private getRawState(): GameState {
     return { ...this.state };
   }
 

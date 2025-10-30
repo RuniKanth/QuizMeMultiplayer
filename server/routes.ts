@@ -113,9 +113,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
                   gameManager.startQuiz();
                   const quizStartTime = Date.now();
                   
+                  // Strip correct answers before broadcasting to clients
+                  const questionsWithoutAnswers = gameManager.getQuestionsWithoutAnswers();
+                  
                   broadcast({
                     type: "quiz_start",
-                    questions: gameManager.getQuestionsWithoutAnswers(),
+                    questions: questionsWithoutAnswers,
                     startTime: quizStartTime,
                   });
 
