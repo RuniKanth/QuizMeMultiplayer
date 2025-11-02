@@ -25,11 +25,11 @@ export async function searchNewsForTopics(topics: string[]): Promise<NewsSearchR
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "llama-3.1-sonar-small-128k-online",
+        model: "sonar",
         messages: [
           {
             role: "system",
-            content: "You are a news aggregator. Provide factual, recent news summaries.",
+            content: "You are a news aggregator. Provide factual, recent news summaries from the past 5 days.",
           },
           {
             role: "user",
@@ -130,9 +130,53 @@ const QUESTION_BANK: Record<string, Array<{ question: string; correctAnswer: str
   ],
 };
 
-export async function generateQuestions(newsContent: string, topics: string[]): Promise<Array<{ question: string; correctAnswer: string }>> {
-  // Use question bank for instant, varied questions
-  console.log("Generating random questions from question bank for topics:", topics);
+// Generate AI questions from news content
+export async function generateAIQuestions(newsContent: string, topics: string[]): Promise<Array<{ question: string; correctAnswer: string }>> {
+  try {
+    console.log("[AI] Generating questions from news using OpenAI...");
+    const response = await openai.chat.completions.create({
+      model: "gpt-5",
+      messages: [
+        {
+          role: "system",
+          content: `You are a quiz master creating engaging trivia questions. Generate exactly 5 unique questions with single-word answers based on the provided news content. Each question should be clear, specific, and answerable with ONE WORD. The answer must be a single word (no phrases, no multiple words). Topics: ${topics.join(", ")}. Return your response in JSON format.`,
+        },
+        {
+          role: "user",
+          content: `Based on this recent news:\n\n${newsContent}\n\nGenerate 5 unique trivia questions with single-word answers. Return JSON in this exact format: { "questions": [{ "question": "string", "correctAnswer": "string" }] }`,
+        },
+      ],
+      response_format: { type: "json_object" },
+      max_completion_tokens: 2048,
+    });
+
+    const result = JSON.parse(response.choices[0].message.content || "{}");
+    
+    if (!result.questions || !Array.isArray(result.questions)) {
+      throw new Error("Invalid response format from OpenAI");
+    }
+
+    // Ensure we have exactly 5 questions and validate single-word answers
+    const questions = result.questions.slice(0, 5).map((q: any) => ({
+      question: q.question,
+      correctAnswer: q.correctAnswer.trim().split(/\s+/)[0], // Take only the first word if multiple words provided
+    }));
+
+    if (questions.length < 5) {
+      throw new Error("Not enough questions generated");
+    }
+
+    console.log("[AI] Successfully generated 5 questions from news");
+    return questions;
+  } catch (error) {
+    console.error("[AI] Error generating questions:", error);
+    throw error;
+  }
+}
+
+// Fallback: Generate questions from static bank
+export function generateFallbackQuestions(topics: string[]): Array<{ question: string; correctAnswer: string }> {
+  console.log("[Fallback] Using question bank for topics:", topics);
   
   const questions: Array<{ question: string; correctAnswer: string }> = [];
   const usedQuestions = new Set<string>();

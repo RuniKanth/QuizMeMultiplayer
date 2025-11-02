@@ -1,0 +1,103 @@
+import type { Question } from "@shared/schema";
+
+interface QuestionPacket {
+  topics: string[];
+  questions: Question[];
+  generatedAt: number;
+  source: "ai" | "fallback";
+}
+
+export class QuestionPacketStore {
+  private cache = new Map<string, QuestionPacket>();
+  private readonly MAX_AGE_MS = 30 * 60 * 1000; // 30 minutes
+  private readonly TTL_MS = 5 * 60 * 60 * 1000; // 5 hours
+
+  // Create cache key from sorted topics
+  private getCacheKey(topics: string[]): string {
+    return [...topics].sort().join("-");
+  }
+
+  // Check if packet is still fresh
+  private isFresh(packet: QuestionPacket): boolean {
+    const age = Date.now() - packet.generatedAt;
+    return age < this.MAX_AGE_MS;
+  }
+
+  // Check if packet is still valid (within TTL)
+  private isValid(packet: QuestionPacket): boolean {
+    const age = Date.now() - packet.generatedAt;
+    return age < this.TTL_MS;
+  }
+
+  // Store a question packet
+  store(topics: string[], questions: Question[], source: "ai" | "fallback"): void {
+    const key = this.getCacheKey(topics);
+    this.cache.set(key, {
+      topics,
+      questions,
+      generatedAt: Date.now(),
+      source,
+    });
+    console.log(`[QuestionCache] Stored ${source} packet for topics: ${topics.join(", ")}`);
+  }
+
+  // Fetch a question packet
+  fetch(topics: string[]): QuestionPacket | null {
+    const key = this.getCacheKey(topics);
+    const packet = this.cache.get(key);
+
+    if (!packet) {
+      console.log(`[QuestionCache] Cache miss for topics: ${topics.join(", ")}`);
+      return null;
+    }
+
+    if (!this.isValid(packet)) {
+      console.log(`[QuestionCache] Packet expired (TTL) for topics: ${topics.join(", ")}`);
+      this.cache.delete(key);
+      return null;
+    }
+
+    const fresh = this.isFresh(packet);
+    console.log(`[QuestionCache] Cache hit for topics: ${topics.join(", ")}, fresh: ${fresh}, source: ${packet.source}`);
+    
+    return packet;
+  }
+
+  // Check if we need to regenerate (packet exists but not fresh)
+  needsRefresh(topics: string[]): boolean {
+    const packet = this.fetch(topics);
+    return packet !== null && !this.isFresh(packet);
+  }
+
+  // Clean up expired packets
+  cleanup(): void {
+    const now = Date.now();
+    for (const [key, packet] of this.cache.entries()) {
+      if (now - packet.generatedAt > this.TTL_MS) {
+        this.cache.delete(key);
+        console.log(`[QuestionCache] Cleaned up expired packet: ${key}`);
+      }
+    }
+  }
+
+  // Get all cached topic combinations for pre-generation
+  getAllCachedTopics(): string[][] {
+    return Array.from(this.cache.values()).map(p => p.topics);
+  }
+
+  // Get cache stats
+  getStats(): { total: number; fresh: number; stale: number } {
+    let fresh = 0;
+    let stale = 0;
+    
+    for (const packet of this.cache.values()) {
+      if (this.isFresh(packet)) {
+        fresh++;
+      } else {
+        stale++;
+      }
+    }
+
+    return { total: this.cache.size, fresh, stale };
+  }
+}

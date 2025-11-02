@@ -1,8 +1,12 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { WebSocketServer, WebSocket } from "ws";
-import type { WSClientMessage, WSServerMessage } from "@shared/schema";
+import type { WSClientMessage, WSServerMessage, Question } from "@shared/schema";
 import { GameManager } from "./game";
+import { QuestionPacketStore } from "./question-cache";
+import { BackgroundWorker } from "./background-worker";
+import { generateFallbackQuestions } from "./ai";
+import { v4 as uuidv4 } from "uuid";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   const httpServer = createServer(app);
@@ -14,6 +18,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
   const clients = new Set<WebSocket>();
   const playerConnections = new Map<string, WebSocket>(); // Track player ID to WebSocket
   let quizTimer: NodeJS.Timeout | null = null;
+  
+  // Initialize question cache and background worker
+  const questionCache = new QuestionPacketStore();
+  const backgroundWorker = new BackgroundWorker(questionCache);
+  backgroundWorker.start();
+  
+  console.log("[QuizMe] Background worker started for news-based question generation");
 
   // Broadcast to all connected clients
   const broadcast = (message: WSServerMessage) => {
@@ -37,6 +48,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       // Start game and show topics
       await gameManager.startGame();
+      const selectedTopics = gameManager.getState().selectedTopics;
       
       broadcast({
         type: "game_state",
@@ -45,15 +57,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       broadcast({
         type: "topics_selected",
-        topics: gameManager.getState().selectedTopics,
+        topics: selectedTopics,
       });
 
-      // Generate questions immediately and wait for them
-      console.log("Starting question generation...");
-      const startGenTime = Date.now();
-      await gameManager.generateQuestionsFromNews();
-      const genTime = Date.now() - startGenTime;
-      console.log(`Questions generated in ${genTime}ms`);
+      // Try to get questions from cache (instant!)
+      let questions: Question[];
+      const cachedPacket = questionCache.fetch(selectedTopics);
+      
+      if (cachedPacket) {
+        // Cache hit - use cached questions instantly
+        questions = cachedPacket.questions;
+        console.log(`[QuizMe] Using ${cachedPacket.source} questions from cache for topics: ${selectedTopics.join(", ")}`);
+        
+        // If stale, trigger background refresh (but still use these questions)
+        if (questionCache.needsRefresh(selectedTopics)) {
+          console.log("[QuizMe] Triggering background refresh for stale packet");
+          backgroundWorker.generateForTopics(selectedTopics).catch(err => {
+            console.error("[QuizMe] Background refresh failed:", err);
+          });
+        }
+      } else {
+        // Cache miss - use fallback and trigger background generation
+        console.log("[QuizMe] Cache miss - using fallback questions");
+        const fallbackData = generateFallbackQuestions(selectedTopics);
+        questions = fallbackData.map(q => ({
+          id: uuidv4(),
+          question: q.question,
+          correctAnswer: q.correctAnswer,
+        }));
+        
+        // Trigger async generation for next time
+        backgroundWorker.generateForTopics(selectedTopics).catch(err => {
+          console.error("[QuizMe] Background generation failed:", err);
+        });
+      }
+      
+      // Set questions in game manager
+      gameManager.setQuestions(questions);
 
       // Start countdown immediately after questions are ready
       gameManager.startCountdown();

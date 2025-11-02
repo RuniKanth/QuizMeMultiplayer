@@ -1,7 +1,6 @@
 import { randomUUID } from "crypto";
 import type { GameState, Player, Question, InsertPlayer } from "@shared/schema";
 import { TOPIC_BANK } from "@shared/schema";
-import { searchNewsForTopics, generateQuestions } from "./ai";
 
 export class GameManager {
   private state: GameState;
@@ -66,30 +65,13 @@ export class GameManager {
     this.state.phase = "topic_reveal";
   }
 
-  async generateQuestionsFromNews(): Promise<void> {
-    try {
-      // Search for news about selected topics
-      const newsResult = await searchNewsForTopics(this.state.selectedTopics);
-      
-      // Generate questions using AI
-      const generatedQuestions = await generateQuestions(
-        newsResult.content,
-        this.state.selectedTopics
-      );
-
-      // Store questions with answers
-      this.state.questions = generatedQuestions.map((q) => {
-        const question: Question = {
-          id: randomUUID(),
-          question: q.question,
-          correctAnswer: q.correctAnswer,
-        };
-        this.questionAnswers.set(question.id, q.correctAnswer.toLowerCase());
-        return question;
-      });
-    } catch (error) {
-      console.error("Error generating questions:", error);
-      throw error;
+  // Set pre-generated questions (from cache)
+  setQuestions(questions: Question[]): void {
+    this.state.questions = questions;
+    
+    // Store answers for validation
+    for (const q of questions) {
+      this.questionAnswers.set(q.id, q.correctAnswer.toLowerCase());
     }
   }
 
