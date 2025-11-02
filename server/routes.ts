@@ -46,10 +46,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         topics: gameManager.getState().selectedTopics,
       });
 
-      // Generate questions in background immediately
-      const questionsPromise = gameManager.generateQuestionsFromNews();
+      // Generate questions immediately and wait for them
+      console.log("Starting question generation...");
+      const startGenTime = Date.now();
+      await gameManager.generateQuestionsFromNews();
+      const genTime = Date.now() - startGenTime;
+      console.log(`Questions generated in ${genTime}ms`);
 
-      // Start countdown immediately (will show below topics)
+      // Start countdown immediately after questions are ready
       gameManager.startCountdown();
       const countdownStartTime = Date.now();
       
@@ -58,10 +62,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         startTime: countdownStartTime,
       });
 
-      // Wait for questions to be ready
-      await questionsPromise;
-
-      // After 5 second countdown, start quiz
+      // After 5 second countdown, start quiz (questions already ready)
       setTimeout(() => {
         gameManager.startQuiz();
         const quizStartTime = Date.now();
@@ -182,6 +183,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 type: "error",
                 message: "Failed to submit answer",
               });
+            }
+            break;
+          }
+
+          case "play_again": {
+            // Reset game but keep players
+            gameManager.resetForNewRound();
+            
+            broadcast({
+              type: "game_state",
+              state: gameManager.getState(),
+            });
+
+            // Auto-start if we have 2+ players
+            if (gameManager.canStartGame()) {
+              setTimeout(async () => {
+                await startGameFlow();
+              }, 100);
             }
             break;
           }

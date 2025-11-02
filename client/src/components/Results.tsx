@@ -7,7 +7,7 @@ import type { Player } from "@shared/schema";
 interface ResultsProps {
   players: Player[];
   winners: Player[];
-  onPlayAgain?: () => void;
+  onPlayAgain: () => void;
 }
 
 export function Results({ players, winners, onPlayAgain }: ResultsProps) {
@@ -101,16 +101,14 @@ export function Results({ players, winners, onPlayAgain }: ResultsProps) {
           </div>
         </Card>
 
-        {onPlayAgain && (
-          <Button
-            data-testid="button-play-again"
-            onClick={onPlayAgain}
-            size="lg"
-            className="px-12 py-6 text-lg font-semibold uppercase tracking-wide"
-          >
-            Play Again
-          </Button>
-        )}
+        <Button
+          data-testid="button-play-again"
+          onClick={onPlayAgain}
+          size="lg"
+          className="px-12 py-6 text-lg font-semibold uppercase tracking-wide"
+        >
+          Play Again
+        </Button>
 
         <style>{`
           @keyframes fadeIn {

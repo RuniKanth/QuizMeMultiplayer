@@ -157,4 +157,23 @@ export class GameManager {
     };
     this.questionAnswers.clear();
   }
+
+  resetForNewRound(): void {
+    // Keep players, reset everything else
+    const currentPlayers = this.state.players.map(p => ({
+      ...p,
+      score: 0,
+      answers: {},
+    }));
+    
+    this.state = {
+      phase: "lobby",
+      players: currentPlayers,
+      selectedTopics: [],
+      questions: [],
+      quizStartTime: null,
+      countdownStartTime: null,
+    };
+    this.questionAnswers.clear();
+  }
 }

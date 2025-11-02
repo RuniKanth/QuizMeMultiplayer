@@ -151,6 +151,13 @@ export default function Home() {
     }
   };
 
+  const handlePlayAgain = () => {
+    sendMessage({ type: "play_again" });
+    setAnsweredQuestions(new Set());
+    setAnswerResults(new Map());
+    setWinners([]);
+  };
+
   const renderPhase = () => {
     switch (gameState.phase) {
       case "lobby":
@@ -186,6 +193,7 @@ export default function Home() {
           <Results
             players={gameState.players}
             winners={winners}
+            onPlayAgain={handlePlayAgain}
           />
         );
 

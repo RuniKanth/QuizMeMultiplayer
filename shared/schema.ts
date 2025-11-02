@@ -69,7 +69,8 @@ export type GameState = z.infer<typeof gameStateSchema>;
 export type WSClientMessage = 
   | { type: "join"; playerName: string }
   | { type: "submit_answer"; playerId: string; questionId: string; answer: string }
-  | { type: "start_game" };
+  | { type: "start_game" }
+  | { type: "play_again" };
 
 export type WSServerMessage = 
   | { type: "game_state"; state: GameState }
