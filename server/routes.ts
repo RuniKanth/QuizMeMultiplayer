@@ -12,6 +12,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   const gameManager = new GameManager();
   const clients = new Set<WebSocket>();
+  const playerConnections = new Map<string, WebSocket>(); // Track player ID to WebSocket
+  let quizTimer: NodeJS.Timeout | null = null;
 
   // Broadcast to all connected clients
   const broadcast = (message: WSServerMessage) => {
@@ -76,7 +78,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
 
         // After 90 seconds, end quiz
-        setTimeout(() => {
+        quizTimer = setTimeout(() => {
+          quizTimer = null;
           const winners = gameManager.endQuiz();
           
           broadcast({
@@ -125,6 +128,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
               });
               return;
             }
+
+            // Track this player's connection
+            playerConnections.set(player.id, ws);
 
             // Notify the joining player of their ID
             sendToClient(ws, {
@@ -217,6 +223,47 @@ export async function registerRoutes(app: Express): Promise<Server> {
     ws.on("close", () => {
       console.log("Client disconnected");
       clients.delete(ws);
+      
+      // Find and remove the disconnected player
+      let disconnectedPlayerId: string | null = null;
+      for (const [playerId, socket] of playerConnections.entries()) {
+        if (socket === ws) {
+          disconnectedPlayerId = playerId;
+          playerConnections.delete(playerId);
+          break;
+        }
+      }
+
+      // If a player disconnected, handle it
+      if (disconnectedPlayerId) {
+        const state = gameManager.getState();
+        
+        // Remove player from game
+        const players = state.players.filter(p => p.id !== disconnectedPlayerId);
+        
+        // Update game state (this is a bit hacky, but works for now)
+        if (state.phase === "lobby" || state.phase === "topic_reveal") {
+          // Just remove the player
+          gameManager.getState().players = players;
+          
+          broadcast({
+            type: "game_state",
+            state: gameManager.getState(),
+          });
+        } else if (state.phase === "quiz" || state.phase === "results") {
+          // If all players disconnected, cancel the quiz timer
+          if (players.length === 0 && quizTimer) {
+            clearTimeout(quizTimer);
+            quizTimer = null;
+            gameManager.reset();
+            
+            broadcast({
+              type: "game_state",
+              state: gameManager.getState(),
+            });
+          }
+        }
+      }
     });
 
     ws.on("error", (error) => {

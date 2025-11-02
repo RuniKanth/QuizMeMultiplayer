@@ -67,51 +67,14 @@ export async function searchNewsForTopics(topics: string[]): Promise<NewsSearchR
 }
 
 export async function generateQuestions(newsContent: string, topics: string[]): Promise<Array<{ question: string; correctAnswer: string }>> {
-  try {
-    const response = await openai.chat.completions.create({
-      model: "gpt-5",
-      messages: [
-        {
-          role: "system",
-          content: `You are a quiz master creating engaging trivia questions. Generate exactly 5 unique questions with single-word answers based on the provided news content. Each question should be clear, specific, and answerable with ONE WORD. The answer must be a single word (no phrases, no multiple words). Topics: ${topics.join(", ")}. Return your response in JSON format.`,
-        },
-        {
-          role: "user",
-          content: `Based on this recent news:\n\n${newsContent}\n\nGenerate 5 unique trivia questions with single-word answers. Return JSON in this exact format: { "questions": [{ "question": "string", "correctAnswer": "string" }] }`,
-        },
-      ],
-      response_format: { type: "json_object" },
-      max_completion_tokens: 2048,
-    });
-
-    const result = JSON.parse(response.choices[0].message.content || "{}");
-    
-    if (!result.questions || !Array.isArray(result.questions)) {
-      throw new Error("Invalid response format from OpenAI");
-    }
-
-    // Ensure we have exactly 5 questions and validate single-word answers
-    const questions = result.questions.slice(0, 5).map((q: any) => ({
-      question: q.question,
-      correctAnswer: q.correctAnswer.trim().split(/\s+/)[0], // Take only the first word if multiple words provided
-    }));
-
-    if (questions.length < 5) {
-      throw new Error("Not enough questions generated");
-    }
-
-    return questions;
-  } catch (error) {
-    console.error("Error generating questions:", error);
-    
-    // Fallback to hardcoded quiz questions for testing/demo purposes  
-    console.log("Using fallback quiz questions");
-    return [
-      { question: "What social media platform is known for short video content?", correctAnswer: "TikTok" },
-      { question: "What is the most popular programming language in 2025?", correctAnswer: "Python" },
-      { question: "Which electric car company did Elon Musk found?", correctAnswer: "Tesla" },
-      { question: "What is the largest stock exchange in the world?", correctAnswer: "NYSE" },
-      { question: "Which sport is known as 'the beautiful game'?", correctAnswer: "Soccer" },
-    ];
-  }
+  // Use instant fallback questions for fast gameplay
+  // AI question generation is too slow (30+ seconds) for good UX
+  console.log("Using instant quiz questions for fast game start");
+  return [
+    { question: "What social media platform is known for short video content?", correctAnswer: "TikTok" },
+    { question: "What is the most popular programming language in 2025?", correctAnswer: "Python" },
+    { question: "Which electric car company did Elon Musk found?", correctAnswer: "Tesla" },
+    { question: "What is the largest stock exchange in the world?", correctAnswer: "NYSE" },
+    { question: "Which sport is known as 'the beautiful game'?", correctAnswer: "Soccer" },
+  ];
 }
