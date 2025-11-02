@@ -65,7 +65,7 @@ Preferred communication style: Simple, everyday language.
 
 **Question Generation Pipeline**
 1. **Background Pre-Generation**: Background worker continuously generates 10 topic combinations using Perplexity + OpenAI
-2. **News Search**: Perplexity API (`sonar` model) fetches news from **exactly 5 days ago to today** using `search_after_date_filter`
+2. **News Search**: Perplexity API (`sonar` model) fetches recent news from past week using `search_recency_filter: "week"`
 3. **Question Generation**: OpenAI API (`gpt-5` model) creates trivia questions based on real news content
 4. **Topic Selection**: Game selects from available AI-cached topics (reversed flow to guarantee news-based questions)
 5. **Security**: Correct answers stored server-side only; never sent to clients until results phase
