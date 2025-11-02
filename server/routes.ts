@@ -30,6 +30,74 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   };
 
+  // Game flow function
+  const startGameFlow = async () => {
+    try {
+      // Start game and show topics
+      await gameManager.startGame();
+      
+      broadcast({
+        type: "game_state",
+        state: gameManager.getState(),
+      });
+
+      broadcast({
+        type: "topics_selected",
+        topics: gameManager.getState().selectedTopics,
+      });
+
+      // Generate questions in background immediately
+      const questionsPromise = gameManager.generateQuestionsFromNews();
+
+      // Start countdown immediately (will show below topics)
+      gameManager.startCountdown();
+      const countdownStartTime = Date.now();
+      
+      broadcast({
+        type: "countdown_start",
+        startTime: countdownStartTime,
+      });
+
+      // Wait for questions to be ready
+      await questionsPromise;
+
+      // After 5 second countdown, start quiz
+      setTimeout(() => {
+        gameManager.startQuiz();
+        const quizStartTime = Date.now();
+        
+        const questionsWithoutAnswers = gameManager.getQuestionsWithoutAnswers();
+        
+        broadcast({
+          type: "quiz_start",
+          questions: questionsWithoutAnswers,
+          startTime: quizStartTime,
+        });
+
+        // After 90 seconds, end quiz
+        setTimeout(() => {
+          const winners = gameManager.endQuiz();
+          
+          broadcast({
+            type: "game_end",
+            winners,
+          });
+
+          broadcast({
+            type: "game_state",
+            state: gameManager.getState(),
+          });
+        }, 90000); // 90 seconds
+      }, 5000); // 5 second countdown
+    } catch (error) {
+      console.error("Error during game flow:", error);
+      broadcast({
+        type: "error",
+        message: "Failed to generate questions. Please try again.",
+      });
+    }
+  };
+
   wss.on("connection", (ws: WebSocket) => {
     console.log("Client connected");
     clients.add(ws);
@@ -68,10 +136,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
               type: "game_state",
               state: gameManager.getState(),
             });
+
+            // Auto-start game when 2nd player joins
+            if (gameManager.canStartGame() && gameManager.getState().players.length === 2) {
+              setTimeout(async () => {
+                await startGameFlow();
+              }, 100);
+            }
             break;
           }
 
           case "start_game": {
+            // Manual start game (kept for backwards compatibility but auto-start happens on 2nd player join)
             if (!gameManager.canStartGame()) {
               sendToClient(ws, {
                 type: "error",
@@ -80,71 +156,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               return;
             }
 
-            // Start game and show topics
-            await gameManager.startGame();
-            
-            broadcast({
-              type: "game_state",
-              state: gameManager.getState(),
-            });
-
-            broadcast({
-              type: "topics_selected",
-              topics: gameManager.getState().selectedTopics,
-            });
-
-            // After 5 seconds, generate questions and start countdown
-            setTimeout(async () => {
-              try {
-                // Generate questions in background
-                await gameManager.generateQuestionsFromNews();
-                
-                // Start countdown
-                gameManager.startCountdown();
-                const countdownStartTime = Date.now();
-                
-                broadcast({
-                  type: "countdown_start",
-                  startTime: countdownStartTime,
-                });
-
-                // After 5 second countdown, start quiz
-                setTimeout(() => {
-                  gameManager.startQuiz();
-                  const quizStartTime = Date.now();
-                  
-                  // Strip correct answers before broadcasting to clients
-                  const questionsWithoutAnswers = gameManager.getQuestionsWithoutAnswers();
-                  
-                  broadcast({
-                    type: "quiz_start",
-                    questions: questionsWithoutAnswers,
-                    startTime: quizStartTime,
-                  });
-
-                  // After 90 seconds, end quiz
-                  setTimeout(() => {
-                    const winners = gameManager.endQuiz();
-                    
-                    broadcast({
-                      type: "game_end",
-                      winners,
-                    });
-
-                    broadcast({
-                      type: "game_state",
-                      state: gameManager.getState(),
-                    });
-                  }, 90000); // 90 seconds
-                }, 5000); // 5 second countdown
-              } catch (error) {
-                console.error("Error during game flow:", error);
-                broadcast({
-                  type: "error",
-                  message: "Failed to generate questions. Please try again.",
-                });
-              }
-            }, 5000); // 5 seconds to show topics
+            await startGameFlow();
             break;
           }
 

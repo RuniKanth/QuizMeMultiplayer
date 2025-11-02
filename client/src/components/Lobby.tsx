@@ -112,7 +112,7 @@ export function Lobby({ players, currentPlayerId, onJoin, onStartGame, isConnect
                         {player.name}
                       </h3>
                       <p className="text-sm text-muted-foreground mt-1">
-                        Waiting...
+                        {players.length === 1 ? "Waiting for another player..." : "Ready!"}
                       </p>
                     </div>
                     {player.id === currentPlayerId && (
@@ -136,21 +136,15 @@ export function Lobby({ players, currentPlayerId, onJoin, onStartGame, isConnect
               ))}
             </div>
 
-            {canStartGame && (
-              <div className="text-center">
-                <Button
-                  data-testid="button-start-game"
-                  onClick={onStartGame}
-                  size="lg"
-                  className="px-12 py-6 text-lg font-semibold uppercase tracking-wide"
-                >
-                  Start Game
-                </Button>
-                <p className="text-sm text-muted-foreground mt-4">
-                  {players.length === 4 ? "All players ready!" : "More players can join before starting"}
-                </p>
-              </div>
-            )}
+            <div className="text-center">
+              <p className="text-sm text-muted-foreground">
+                {players.length === 1 
+                  ? "Need at least 2 players to start..." 
+                  : players.length === 4 
+                    ? "All players ready! Starting soon..." 
+                    : "More players can join..."}
+              </p>
+            </div>
           </div>
         )}
       </div>

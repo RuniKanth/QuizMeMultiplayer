@@ -1,11 +1,27 @@
+import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Sparkles } from "lucide-react";
 
 interface TopicRevealProps {
   topics: string[];
+  countdownStartTime: number | null;
 }
 
-export function TopicReveal({ topics }: TopicRevealProps) {
+export function TopicReveal({ topics, countdownStartTime }: TopicRevealProps) {
+  const [timeLeft, setTimeLeft] = useState(5);
+
+  useEffect(() => {
+    if (!countdownStartTime) return;
+    
+    const interval = setInterval(() => {
+      const elapsed = Math.floor((Date.now() - countdownStartTime) / 1000);
+      const remaining = Math.max(0, 5 - elapsed);
+      setTimeLeft(remaining);
+    }, 100);
+
+    return () => clearInterval(interval);
+  }, [countdownStartTime]);
+
   return (
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <div className="w-full max-w-6xl mx-auto text-center">
@@ -20,7 +36,7 @@ export function TopicReveal({ topics }: TopicRevealProps) {
           I have selected the following topics today
         </h1>
 
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 max-w-5xl mx-auto">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 max-w-5xl mx-auto mb-12">
           {topics.map((topic, index) => (
             <Badge
               key={index}
@@ -38,6 +54,21 @@ export function TopicReveal({ topics }: TopicRevealProps) {
           ))}
         </div>
 
+        {countdownStartTime && (
+          <div className="mt-8">
+            <p className="text-xl text-muted-foreground mb-4">Starting game in</p>
+            <div
+              data-testid="text-countdown"
+              className="font-display text-7xl font-bold text-primary"
+              style={{
+                animation: "pulse 1s ease-in-out infinite",
+              }}
+            >
+              {timeLeft}
+            </div>
+          </div>
+        )}
+
         <style>{`
           @keyframes fadeIn {
             from {
@@ -47,6 +78,16 @@ export function TopicReveal({ topics }: TopicRevealProps) {
             to {
               opacity: 1;
               transform: translateY(0);
+            }
+          }
+          @keyframes pulse {
+            0%, 100% {
+              transform: scale(1);
+              opacity: 1;
+            }
+            50% {
+              transform: scale(1.05);
+              opacity: 0.9;
             }
           }
         `}</style>
