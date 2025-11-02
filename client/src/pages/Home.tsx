@@ -193,6 +193,7 @@ export default function Home() {
           <Results
             players={gameState.players}
             winners={winners}
+            questions={gameState.questions}
             onPlayAgain={handlePlayAgain}
           />
         );

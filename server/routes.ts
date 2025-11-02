@@ -80,6 +80,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // After 90 seconds, end quiz
         quizTimer = setTimeout(() => {
           quizTimer = null;
+          
+          // Check if anyone actually played
+          const state = gameManager.getState();
+          const anyoneAnswered = state.players.some(p => Object.keys(p.answers).length > 0);
+          
+          if (!anyoneAnswered) {
+            // No one played, just reset the game
+            console.log("No one submitted answers, resetting game");
+            gameManager.reset();
+            
+            broadcast({
+              type: "game_state",
+              state: gameManager.getState(),
+            });
+            return;
+          }
+          
           const winners = gameManager.endQuiz();
           
           broadcast({

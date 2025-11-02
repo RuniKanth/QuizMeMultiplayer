@@ -7,10 +7,11 @@ import type { Player } from "@shared/schema";
 interface ResultsProps {
   players: Player[];
   winners: Player[];
+  questions: Array<{ id: string; question: string; correctAnswer: string }>;
   onPlayAgain: () => void;
 }
 
-export function Results({ players, winners, onPlayAgain }: ResultsProps) {
+export function Results({ players, winners, questions, onPlayAgain }: ResultsProps) {
   const sortedPlayers = [...players].sort((a, b) => b.score - a.score);
   const topScore = sortedPlayers[0]?.score || 0;
 
@@ -96,6 +97,22 @@ export function Results({ players, winners, onPlayAgain }: ResultsProps) {
                 >
                   {player.score}
                 </span>
+              </div>
+            ))}
+          </div>
+        </Card>
+
+        <Card className="w-full max-w-3xl p-6 space-y-4">
+          <h3 className="text-xl font-bold text-center mb-4">Correct Answers</h3>
+          <div className="space-y-3">
+            {questions.map((q, idx) => (
+              <div key={q.id} className="p-3 rounded-lg bg-card/50 border border-border">
+                <p className="font-medium text-sm mb-1">
+                  Q{idx + 1}: {q.question}
+                </p>
+                <p className="text-primary font-bold">
+                  Answer: {q.correctAnswer}
+                </p>
               </div>
             ))}
           </div>

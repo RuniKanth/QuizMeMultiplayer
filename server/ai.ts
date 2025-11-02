@@ -66,15 +66,109 @@ export async function searchNewsForTopics(topics: string[]): Promise<NewsSearchR
   }
 }
 
-export async function generateQuestions(newsContent: string, topics: string[]): Promise<Array<{ question: string; correctAnswer: string }>> {
-  // Use instant fallback questions for fast gameplay
-  // AI question generation is too slow (30+ seconds) for good UX
-  console.log("Using instant quiz questions for fast game start");
-  return [
-    { question: "What social media platform is known for short video content?", correctAnswer: "TikTok" },
-    { question: "What is the most popular programming language in 2025?", correctAnswer: "Python" },
-    { question: "Which electric car company did Elon Musk found?", correctAnswer: "Tesla" },
-    { question: "What is the largest stock exchange in the world?", correctAnswer: "NYSE" },
+// Question bank organized by topic
+const QUESTION_BANK: Record<string, Array<{ question: string; correctAnswer: string }>> = {
+  "Current News": [
+    { question: "Which social media platform recently changed its name to X?", correctAnswer: "Twitter" },
+    { question: "What technology is behind ChatGPT?", correctAnswer: "AI" },
+    { question: "Which country hosted the 2024 Olympics?", correctAnswer: "France" },
+    { question: "What does EV stand for in modern vehicles?", correctAnswer: "Electric" },
+  ],
+  "Sports": [
     { question: "Which sport is known as 'the beautiful game'?", correctAnswer: "Soccer" },
-  ];
+    { question: "How many players are on a basketball team?", correctAnswer: "Five" },
+    { question: "Which country won the 2022 FIFA World Cup?", correctAnswer: "Argentina" },
+    { question: "What sport uses a puck?", correctAnswer: "Hockey" },
+  ],
+  "Entertainment": [
+    { question: "What streaming service produces Stranger Things?", correctAnswer: "Netflix" },
+    { question: "Which superhero is known as the Dark Knight?", correctAnswer: "Batman" },
+    { question: "What social media platform is known for short video content?", correctAnswer: "TikTok" },
+    { question: "Which movie won Best Picture at the 2024 Oscars?", correctAnswer: "Oppenheimer" },
+  ],
+  "Lifestyle": [
+    { question: "What drink contains the most caffeine?", correctAnswer: "Coffee" },
+    { question: "Which yoga pose is also called downward-facing dog?", correctAnswer: "Adho" },
+    { question: "What is the most popular pet in America?", correctAnswer: "Dog" },
+    { question: "Which vitamin comes from sunlight?", correctAnswer: "D" },
+  ],
+  "History": [
+    { question: "Which country built the Great Wall?", correctAnswer: "China" },
+    { question: "Who was the first US President?", correctAnswer: "Washington" },
+    { question: "Which city was the Roman Empire's capital?", correctAnswer: "Rome" },
+    { question: "What year did World War II end?", correctAnswer: "1945" },
+  ],
+  "Geography": [
+    { question: "Which is the largest ocean?", correctAnswer: "Pacific" },
+    { question: "What is the capital of France?", correctAnswer: "Paris" },
+    { question: "Which continent is the Sahara Desert on?", correctAnswer: "Africa" },
+    { question: "What is the longest river in the world?", correctAnswer: "Nile" },
+  ],
+  "Civics": [
+    { question: "How many branches are in the US government?", correctAnswer: "Three" },
+    { question: "What is the supreme law of the land in the US?", correctAnswer: "Constitution" },
+    { question: "Who is the current Vice President of the United States?", correctAnswer: "Harris" },
+    { question: "What is the minimum voting age in the US?", correctAnswer: "Eighteen" },
+  ],
+  "Technology": [
+    { question: "What is the most popular programming language in 2025?", correctAnswer: "Python" },
+    { question: "Which company created the iPhone?", correctAnswer: "Apple" },
+    { question: "What does CPU stand for?", correctAnswer: "Central" },
+    { question: "Which operating system uses a penguin as its mascot?", correctAnswer: "Linux" },
+  ],
+  "Business": [
+    { question: "Which electric car company did Elon Musk found?", correctAnswer: "Tesla" },
+    { question: "What does CEO stand for?", correctAnswer: "Chief" },
+    { question: "Which company owns Instagram?", correctAnswer: "Meta" },
+    { question: "What cryptocurrency is also called digital gold?", correctAnswer: "Bitcoin" },
+  ],
+  "Stock Market": [
+    { question: "What is the largest stock exchange in the world?", correctAnswer: "NYSE" },
+    { question: "What does IPO stand for?", correctAnswer: "Initial" },
+    { question: "Which index tracks the 500 largest US companies?", correctAnswer: "S&P" },
+    { question: "What is the stock symbol for Apple?", correctAnswer: "AAPL" },
+  ],
+};
+
+export async function generateQuestions(newsContent: string, topics: string[]): Promise<Array<{ question: string; correctAnswer: string }>> {
+  // Use question bank for instant, varied questions
+  console.log("Generating random questions from question bank for topics:", topics);
+  
+  const questions: Array<{ question: string; correctAnswer: string }> = [];
+  const usedQuestions = new Set<string>();
+  
+  // For each topic, pick a random question
+  for (const topic of topics) {
+    const topicQuestions = QUESTION_BANK[topic] || [];
+    
+    if (topicQuestions.length === 0) {
+      continue;
+    }
+    
+    // Randomly select a question from this topic that we haven't used
+    const availableQuestions = topicQuestions.filter(q => !usedQuestions.has(q.question));
+    
+    if (availableQuestions.length > 0) {
+      const randomIndex = Math.floor(Math.random() * availableQuestions.length);
+      const selectedQuestion = availableQuestions[randomIndex];
+      questions.push(selectedQuestion);
+      usedQuestions.add(selectedQuestion.question);
+    }
+  }
+  
+  // If we don't have exactly 5 questions, fill in with random ones from any topic
+  if (questions.length < 5) {
+    const allQuestions = Object.values(QUESTION_BANK).flat();
+    const availableQuestions = allQuestions.filter(q => !usedQuestions.has(q.question));
+    
+    while (questions.length < 5 && availableQuestions.length > 0) {
+      const randomIndex = Math.floor(Math.random() * availableQuestions.length);
+      const selectedQuestion = availableQuestions[randomIndex];
+      questions.push(selectedQuestion);
+      usedQuestions.add(selectedQuestion.question);
+      availableQuestions.splice(randomIndex, 1);
+    }
+  }
+  
+  return questions.slice(0, 5);
 }
