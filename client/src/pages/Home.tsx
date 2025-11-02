@@ -63,7 +63,6 @@ export default function Home() {
         case "countdown_start":
           setGameState((prev) => ({
             ...prev,
-            phase: "countdown",
             countdownStartTime: message.startTime,
           }));
           break;
