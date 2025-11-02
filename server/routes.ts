@@ -146,10 +146,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
           
           const winners = gameManager.endQuiz();
+          const questions = gameManager.getState().questions; // Get questions with correct answers
           
           broadcast({
             type: "game_end",
             winners,
+            questions,
           });
 
           broadcast({

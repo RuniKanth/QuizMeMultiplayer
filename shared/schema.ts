@@ -80,4 +80,4 @@ export type WSServerMessage =
   | { type: "countdown_start"; startTime: number }
   | { type: "quiz_start"; questions: Omit<Question, "correctAnswer">[]; startTime: number }
   | { type: "answer_result"; playerId: string; questionId: string; correct: boolean; newScore: number }
-  | { type: "game_end"; winners: Player[] };
+  | { type: "game_end"; winners: Player[]; questions: Question[] };

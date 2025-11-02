@@ -1,7 +1,7 @@
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Trophy, Medal, Award } from "lucide-react";
+import { Trophy, Medal, Award, Check, X } from "lucide-react";
 import type { Player } from "@shared/schema";
 
 interface ResultsProps {
@@ -102,19 +102,50 @@ export function Results({ players, winners, questions, onPlayAgain }: ResultsPro
           </div>
         </Card>
 
-        <Card className="w-full max-w-3xl p-6 space-y-4">
-          <h3 className="text-xl font-bold text-center mb-4">Correct Answers</h3>
-          <div className="space-y-3">
-            {questions.map((q, idx) => (
-              <div key={q.id} className="p-3 rounded-lg bg-card/50 border border-border">
-                <p className="font-medium text-sm mb-1">
-                  Q{idx + 1}: {q.question}
-                </p>
-                <p className="text-primary font-bold">
-                  Answer: {q.correctAnswer}
-                </p>
-              </div>
-            ))}
+        <Card className="w-full max-w-4xl p-6 mb-8">
+          <h3 className="text-xl font-bold text-center mb-6">Question Review</h3>
+          <div className="space-y-6">
+            {questions.map((q, idx) => {
+              return (
+                <div key={q.id} className="space-y-3">
+                  <div className="p-4 rounded-lg bg-muted/50 border border-border">
+                    <p className="font-semibold text-base mb-2">
+                      Question {idx + 1}: {q.question}
+                    </p>
+                    <p className="text-primary font-bold text-lg">
+                      Answer: {q.correctAnswer}
+                    </p>
+                  </div>
+                  
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pl-4">
+                    {players.map((player) => {
+                      const playerAnswer = player.answers[q.id];
+                      const isCorrect = playerAnswer && playerAnswer.toLowerCase() === q.correctAnswer.toLowerCase();
+                      
+                      return (
+                        <div
+                          key={player.id}
+                          data-testid={`answer-review-${player.id}-${q.id}`}
+                          className="flex items-center gap-2 p-2 rounded"
+                        >
+                          {isCorrect ? (
+                            <Check className="w-5 h-5 text-green-500 shrink-0" data-testid={`check-${player.id}-${q.id}`} />
+                          ) : (
+                            <X className="w-5 h-5 text-red-500 shrink-0" data-testid={`x-${player.id}-${q.id}`} />
+                          )}
+                          <span className="text-sm font-medium truncate">{player.name}</span>
+                          {playerAnswer && !isCorrect && (
+                            <span className="text-xs text-muted-foreground ml-auto">
+                              ({playerAnswer})
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </Card>
 

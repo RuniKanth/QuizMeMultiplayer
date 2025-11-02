@@ -99,6 +99,7 @@ export default function Home() {
           setGameState((prev) => ({
             ...prev,
             phase: "results",
+            questions: message.questions, // Store questions with correct answers
           }));
           break;
 
