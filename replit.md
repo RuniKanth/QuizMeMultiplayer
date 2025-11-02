@@ -58,15 +58,26 @@ Preferred communication style: Simple, everyday language.
 - Game phase transitions (lobby → topic reveal → countdown → quiz → results)
 - Topic selection from predefined bank
 - Question generation coordination with AI services
-- Answer validation and scoring
+- Answer validation and scoring (case-insensitive)
 - Winner determination (including tie handling)
+
+**Results Display Features**
+- **Question Review**: All 5 questions displayed with correct answers at end of game
+- **Player Performance Tracking**: Each player's answers marked with:
+  - ✅ Green checkmark for correct answers
+  - ❌ Red X for incorrect or unanswered questions
+  - Incorrect answers shown in parentheses
+- **Final Scoreboard**: Sorted rankings with trophy icons for top 3 positions
+- **Play Again**: Quick restart preserving current players
 
 ### AI Integration
 
 **Question Generation Pipeline**
 1. **Background Pre-Generation**: Background worker continuously generates 10 topic combinations using Perplexity + OpenAI
 2. **News Search**: Perplexity API (`sonar` model) fetches recent news from past week using `search_recency_filter: "week"`
-3. **Question Generation**: OpenAI API (`gpt-5` model) creates trivia questions based on real news content
+3. **Question Generation**: OpenAI API (`gpt-5` model) creates well-formed, natural-sounding trivia questions from news
+   - Questions formatted as proper questions, not copy-pasted news statements
+   - Single-word answers enforced (person's last name, company name, country, number, etc.)
 4. **Topic Selection**: Game selects from available AI-cached topics (reversed flow to guarantee news-based questions)
 5. **Security**: Correct answers stored server-side only; never sent to clients until results phase
 
