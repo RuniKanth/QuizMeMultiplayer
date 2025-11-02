@@ -113,13 +113,16 @@ export class BackgroundWorker {
   private async seedInitialQuestions(): Promise<void> {
     console.log("[BackgroundWorker] Seeding initial questions...");
     
-    // Generate 3 random topic combinations
-    for (let i = 0; i < 3; i++) {
+    // Generate 10 random topic combinations for variety
+    for (let i = 0; i < 10; i++) {
       const topics = this.selectRandomTopics(5);
       // Don't await - run in background
       this.generateForTopics(topics).catch(err => {
         console.error("[BackgroundWorker] Seed generation error:", err);
       });
+      
+      // Stagger requests to avoid overwhelming APIs
+      await new Promise(resolve => setTimeout(resolve, 2000));
     }
   }
 

@@ -56,13 +56,7 @@ export async function searchNewsForTopics(topics: string[]): Promise<NewsSearchR
     return { content, citations };
   } catch (error) {
     console.error("Error searching news:", error);
-    
-    // Fallback to mock news for testing/demo purposes
-    console.log("Using fallback mock news content");
-    return {
-      content: `Recent news highlights: ${topics.join(", ")} have been making headlines. Technology sector shows strong growth with new AI advancements. Entertainment industry celebrates record box office numbers. Sports teams prepare for upcoming championships. Stock market reaches new highs amid positive economic indicators. Business leaders discuss global trade policies.`,
-      citations: ["https://example.com/news"],
-    };
+    throw error; // Don't use mock news - fail properly
   }
 }
 

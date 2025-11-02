@@ -46,9 +46,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Game flow function
   const startGameFlow = async () => {
     try {
-      // Start game and show topics
+      // REVERSED FLOW: Select from available AI-cached topics to guarantee news-based questions
+      const aiPacket = questionCache.getRandomAIPacket();
+      
+      if (!aiPacket) {
+        // No AI packets available yet - wait a moment for background worker
+        console.log("[QuizMe] No AI packets available, waiting for background generation...");
+        
+        broadcast({
+          type: "error",
+          message: "Preparing news-based questions, please wait a moment...",
+        });
+        
+        // Wait up to 3 seconds for at least one AI packet
+        for (let i = 0; i < 6; i++) {
+          await new Promise(resolve => setTimeout(resolve, 500));
+          const packet = questionCache.getRandomAIPacket();
+          if (packet) {
+            console.log("[QuizMe] AI packet now available!");
+            return await startGameFlow(); // Retry
+          }
+        }
+        
+        // Still no AI packets after waiting
+        throw new Error("Unable to generate news-based questions at this time. Please try again in a moment.");
+      }
+      
+      // Use the AI packet's topics and questions
+      const selectedTopics = aiPacket.topics;
+      const questions = aiPacket.questions;
+      
+      console.log(`[QuizMe] Using AI-generated questions from ${new Date(aiPacket.generatedAt).toLocaleTimeString()} for topics: ${selectedTopics.join(", ")}`);
+      
+      // Set topics in game manager (manually, since we're bypassing startGame's topic selection)
       await gameManager.startGame();
-      const selectedTopics = gameManager.getState().selectedTopics;
+      gameManager.getState().selectedTopics = selectedTopics;
       
       broadcast({
         type: "game_state",
@@ -59,41 +91,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         type: "topics_selected",
         topics: selectedTopics,
       });
-
-      // Try to get questions from cache (instant!)
-      let questions: Question[];
-      const cachedPacket = questionCache.fetch(selectedTopics);
-      
-      if (cachedPacket) {
-        // Cache hit - use cached questions instantly
-        questions = cachedPacket.questions;
-        console.log(`[QuizMe] Using ${cachedPacket.source} questions from cache for topics: ${selectedTopics.join(", ")}`);
-        
-        // If stale, trigger background refresh (but still use these questions)
-        if (questionCache.needsRefresh(selectedTopics)) {
-          console.log("[QuizMe] Triggering background refresh for stale packet");
-          backgroundWorker.generateForTopics(selectedTopics).catch(err => {
-            console.error("[QuizMe] Background refresh failed:", err);
-          });
-        }
-      } else {
-        // Cache miss - use fallback and trigger background generation
-        console.log("[QuizMe] Cache miss - using fallback questions");
-        const fallbackData = generateFallbackQuestions(selectedTopics);
-        questions = fallbackData.map(q => ({
-          id: uuidv4(),
-          question: q.question,
-          correctAnswer: q.correctAnswer,
-        }));
-        
-        // Trigger async generation for next time
-        backgroundWorker.generateForTopics(selectedTopics).catch(err => {
-          console.error("[QuizMe] Background generation failed:", err);
-        });
-      }
       
       // Set questions in game manager
       gameManager.setQuestions(questions);
+      
+      // If this packet is stale, trigger background refresh
+      if (questionCache.needsRefresh(selectedTopics)) {
+        console.log("[QuizMe] Triggering background refresh for stale packet");
+        backgroundWorker.generateForTopics(selectedTopics).catch(err => {
+          console.error("[QuizMe] Background refresh failed:", err);
+        });
+      }
 
       // Start countdown immediately after questions are ready
       gameManager.startCountdown();

@@ -85,6 +85,30 @@ export class QuestionPacketStore {
     return Array.from(this.cache.values()).map(p => p.topics);
   }
 
+  // Get all fresh AI-generated topic combinations (for game selection)
+  getAvailableAITopics(): string[][] {
+    const aiPackets = Array.from(this.cache.values())
+      .filter(p => p.source === "ai" && this.isFresh(p));
+    return aiPackets.map(p => p.topics);
+  }
+
+  // Get a random fresh AI packet
+  getRandomAIPacket(): QuestionPacket | null {
+    const aiPackets = Array.from(this.cache.values())
+      .filter(p => p.source === "ai" && this.isValid(p));
+    
+    if (aiPackets.length === 0) {
+      return null;
+    }
+
+    // Prefer fresh packets, but allow stale if no fresh available
+    const freshPackets = aiPackets.filter(p => this.isFresh(p));
+    const packetsToChooseFrom = freshPackets.length > 0 ? freshPackets : aiPackets;
+    
+    const randomIndex = Math.floor(Math.random() * packetsToChooseFrom.length);
+    return packetsToChooseFrom[randomIndex];
+  }
+
   // Get cache stats
   getStats(): { total: number; fresh: number; stale: number } {
     let fresh = 0;
