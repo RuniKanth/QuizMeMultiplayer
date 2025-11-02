@@ -130,11 +130,29 @@ export async function generateAIQuestions(newsContent: string, topics: string[])
       messages: [
         {
           role: "system",
-          content: `You are a quiz master creating engaging trivia questions. Generate exactly 5 unique questions with single-word answers based on the provided news content. Each question should be clear, specific, and answerable with ONE WORD. The answer must be a single word (no phrases, no multiple words). Topics: ${topics.join(", ")}. Return your response in JSON format.`,
+          content: `You are a professional quiz master creating engaging trivia questions from recent news. 
+
+IMPORTANT RULES:
+1. Create proper, well-formed questions that read naturally
+2. DO NOT just copy/paste news statements - transform them into actual questions
+3. Each question must be clear, specific, and interesting
+4. Each answer must be exactly ONE WORD (person's last name, company name, country, number, etc.)
+5. Questions should test knowledge of the news facts, not just restate them
+
+GOOD EXAMPLES:
+- "Which company announced record profits in cloud computing this quarter?" → Answer: "Amazon"
+- "Which country hosted the recent climate summit?" → Answer: "Egypt"
+- "What streaming service raised its subscription price this week?" → Answer: "Netflix"
+
+BAD EXAMPLES (DO NOT DO THIS):
+- "Which company's cloud business grew revenue by 40%?" (Too generic, reads like a news headline)
+- "CEO of which company stepped down?" (Awkward phrasing)
+
+Topics: ${topics.join(", ")}. Return your response in JSON format.`,
         },
         {
           role: "user",
-          content: `Based on this recent news:\n\n${newsContent}\n\nGenerate 5 unique trivia questions with single-word answers. Return JSON in this exact format: { "questions": [{ "question": "string", "correctAnswer": "string" }] }`,
+          content: `Based on this recent news:\n\n${newsContent}\n\nCreate 5 engaging trivia questions with single-word answers. Make each question sound natural and interesting, not like a copy-pasted news statement. Return JSON in this exact format: { "questions": [{ "question": "string", "correctAnswer": "string" }] }`,
         },
       ],
       response_format: { type: "json_object" },
