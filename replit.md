@@ -64,10 +64,11 @@ Preferred communication style: Simple, everyday language.
 ### AI Integration
 
 **Question Generation Pipeline**
-1. **Topic Selection**: Random selection from TOPIC_BANK (10 topics including Current News, Sports, Entertainment, etc.)
-2. **News Search**: Perplexity API (`llama-3.1-sonar-small-128k-online` model) fetches recent news from past 5 days
-3. **Question Generation**: OpenAI API (`gpt-5` model) creates trivia questions based on news content
-4. **Security**: Correct answers stored server-side only; never sent to clients until results phase
+1. **Background Pre-Generation**: Background worker continuously generates 10 topic combinations using Perplexity + OpenAI
+2. **News Search**: Perplexity API (`sonar` model) fetches news from **exactly 5 days ago to today** using `search_after_date_filter`
+3. **Question Generation**: OpenAI API (`gpt-5` model) creates trivia questions based on real news content
+4. **Topic Selection**: Game selects from available AI-cached topics (reversed flow to guarantee news-based questions)
+5. **Security**: Correct answers stored server-side only; never sent to clients until results phase
 
 **External AI Services**
 - **Perplexity API**: Web search with recency filters for up-to-date news content

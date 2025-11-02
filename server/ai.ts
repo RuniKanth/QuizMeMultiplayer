@@ -10,11 +10,17 @@ interface NewsSearchResult {
 }
 
 export async function searchNewsForTopics(topics: string[]): Promise<NewsSearchResult> {
+  // Calculate exactly 5 days ago for precise date filtering
   const fiveDaysAgo = new Date();
   fiveDaysAgo.setDate(fiveDaysAgo.getDate() - 5);
   
+  // Format date as m/d/yyyy for Perplexity API
+  const filterDate = `${fiveDaysAgo.getMonth() + 1}/${fiveDaysAgo.getDate()}/${fiveDaysAgo.getFullYear()}`;
+  
   const topicsQuery = topics.join(", ");
   const query = `Find recent news from the past 5 days about: ${topicsQuery}. Provide a comprehensive summary of the most important and interesting news stories.`;
+
+  console.log(`[AI] Searching news from ${filterDate} to today for topics: ${topicsQuery}`);
 
   try {
     // Using Perplexity API for web search as per blueprint
@@ -29,14 +35,15 @@ export async function searchNewsForTopics(topics: string[]): Promise<NewsSearchR
         messages: [
           {
             role: "system",
-            content: "You are a news aggregator. Provide factual, recent news summaries from the past 5 days.",
+            content: "You are a news aggregator. Provide factual, recent news summaries from the past 5 days only.",
           },
           {
             role: "user",
             content: query,
           },
         ],
-        search_recency_filter: "week",
+        // Use exact date filter for precisely 5 days (instead of "week" which is 7 days)
+        search_after_date_filter: filterDate,
         return_images: false,
         return_related_questions: false,
         stream: false,
