@@ -19,6 +19,11 @@ export class GameManager {
 
   getState(): GameState {
     // Return state with questions stripped of correct answers for security
+    // EXCEPT in results phase where players need to see correct answers
+    if (this.state.phase === "results") {
+      return { ...this.state };
+    }
+    
     return {
       ...this.state,
       questions: this.state.questions.map(({ id, question }) => ({ 

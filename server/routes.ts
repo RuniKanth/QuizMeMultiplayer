@@ -152,20 +152,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
           
           const winners = gameManager.endQuiz();
-          const questions = gameManager.getQuestionsWithAnswers(); // Get questions WITH correct answers for results
+          
+          // After endQuiz(), phase is set to "results", so getState() will include correct answers
+          const resultsState = gameManager.getState();
           
           // Debug logging
-          console.log("[DEBUG] Sending game_end with questions:", questions.map(q => ({ id: q.id, question: q.question.substring(0, 50), correctAnswer: q.correctAnswer })));
+          console.log("[DEBUG] Sending game_end with questions:", resultsState.questions.map(q => ({ id: q.id, question: q.question.substring(0, 50), correctAnswer: q.correctAnswer })));
           
           broadcast({
             type: "game_end",
             winners,
-            questions,
+            questions: resultsState.questions, // Now includes correct answers because phase is "results"
           });
 
           broadcast({
             type: "game_state",
-            state: gameManager.getState(),
+            state: resultsState, // Also includes correct answers because phase is "results"
           });
         }, 90000); // 90 seconds
       }, 5000); // 5 second countdown
