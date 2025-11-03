@@ -63,6 +63,7 @@ export default function Home() {
         case "countdown_start":
           setGameState((prev) => ({
             ...prev,
+            phase: "countdown",
             countdownStartTime: message.startTime,
           }));
           break;
@@ -174,7 +175,12 @@ export default function Home() {
         );
 
       case "topic_reveal":
-        return <TopicReveal topics={gameState.selectedTopics} countdownStartTime={gameState.countdownStartTime} />;
+        return <TopicReveal topics={gameState.selectedTopics} countdownStartTime={null} />;
+
+      case "countdown":
+        return gameState.countdownStartTime ? (
+          <Countdown startTime={gameState.countdownStartTime} />
+        ) : null;
 
       case "quiz":
         return currentPlayerId && gameState.quizStartTime ? (

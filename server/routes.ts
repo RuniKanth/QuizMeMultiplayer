@@ -107,6 +107,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       gameManager.startCountdown();
       const countdownStartTime = Date.now();
       
+      // Broadcast game state so all players see the countdown phase
+      broadcast({
+        type: "game_state",
+        state: gameManager.getState(),
+      });
+      
       broadcast({
         type: "countdown_start",
         startTime: countdownStartTime,
@@ -147,6 +153,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           
           const winners = gameManager.endQuiz();
           const questions = gameManager.getQuestionsWithAnswers(); // Get questions WITH correct answers for results
+          
+          // Debug logging
+          console.log("[DEBUG] Sending game_end with questions:", questions.map(q => ({ id: q.id, question: q.question.substring(0, 50), correctAnswer: q.correctAnswer })));
           
           broadcast({
             type: "game_end",
