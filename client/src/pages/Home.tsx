@@ -178,9 +178,8 @@ export default function Home() {
         return <TopicReveal topics={gameState.selectedTopics} countdownStartTime={null} />;
 
       case "countdown":
-        return gameState.countdownStartTime ? (
-          <Countdown startTime={gameState.countdownStartTime} />
-        ) : null;
+        // Show topics with countdown timer
+        return <TopicReveal topics={gameState.selectedTopics} countdownStartTime={gameState.countdownStartTime} />;
 
       case "quiz":
         return currentPlayerId && gameState.quizStartTime ? (

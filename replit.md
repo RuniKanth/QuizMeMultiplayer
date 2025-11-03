@@ -10,6 +10,20 @@ The application uses WebSocket connections for real-time gameplay synchronizatio
 
 Preferred communication style: Simple, everyday language.
 
+## Recent Changes (November 3, 2025)
+
+### Bug Fixes
+- **Empty Correct Answers**: Modified `GameManager.getState()` to return questions with correct answers when phase is "results" while maintaining security during quiz phase
+- **Topic Display**: Fixed game flow to properly show selected topics with countdown timer (5 seconds) before quiz starts
+  - TopicReveal component now displays both topics AND countdown together
+  - Phase flow: lobby → countdown (shows topics + timer) → quiz → results
+- **Case-Insensitive Matching**: Confirmed working correctly via `.toLowerCase()` in submitAnswer method
+
+### Previous Enhancements
+- Enhanced AI prompts to generate natural-sounding questions instead of copy-pasted news
+- Implemented comprehensive results with all questions, correct answers, and ✅/❌ performance indicators
+- Added synchronous countdown broadcast for all players
+
 ## System Architecture
 
 ### Frontend Architecture

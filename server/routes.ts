@@ -79,12 +79,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log(`[QuizMe] Using AI-generated questions from ${new Date(aiPacket.generatedAt).toLocaleTimeString()} for topics: ${selectedTopics.join(", ")}`);
       
       // Set topics in game manager (manually, since we're bypassing startGame's topic selection)
-      await gameManager.startGame();
+      await gameManager.startGame(); // This sets phase to "topic_reveal"
       gameManager.getState().selectedTopics = selectedTopics;
       
+      // Set questions in game manager
+      gameManager.setQuestions(questions);
+      
+      // Start the countdown immediately - TopicReveal component shows both topics AND countdown
+      gameManager.startCountdown();
+      const countdownStartTime = Date.now();
+      
+      console.log("[GameFlow] Broadcasting topic_reveal with countdown at", new Date().toISOString());
+      
+      // Broadcast topic reveal phase with countdown time
       broadcast({
         type: "game_state",
-        state: gameManager.getState(),
+        state: gameManager.getState(), // phase: "countdown" with topics
       });
 
       broadcast({
@@ -92,8 +102,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         topics: selectedTopics,
       });
       
-      // Set questions in game manager
-      gameManager.setQuestions(questions);
+      broadcast({
+        type: "countdown_start",
+        startTime: countdownStartTime,
+      });
       
       // If this packet is stale, trigger background refresh
       if (questionCache.needsRefresh(selectedTopics)) {
@@ -103,23 +115,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      // Start countdown immediately after questions are ready
-      gameManager.startCountdown();
-      const countdownStartTime = Date.now();
-      
-      // Broadcast game state so all players see the countdown phase
-      broadcast({
-        type: "game_state",
-        state: gameManager.getState(),
-      });
-      
-      broadcast({
-        type: "countdown_start",
-        startTime: countdownStartTime,
-      });
-
-      // After 5 second countdown, start quiz (questions already ready)
+      // After 5 second countdown, start quiz
       setTimeout(() => {
+        console.log("[GameFlow] Starting quiz at", new Date().toISOString());
+
         gameManager.startQuiz();
         const quizStartTime = Date.now();
         
@@ -170,7 +169,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             state: resultsState, // Also includes correct answers because phase is "results"
           });
         }, 90000); // 90 seconds
-      }, 5000); // 5 second countdown
+      }, 5000); // 5 second countdown showing topics
     } catch (error) {
       console.error("Error during game flow:", error);
       broadcast({
