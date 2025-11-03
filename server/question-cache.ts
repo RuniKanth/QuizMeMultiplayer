@@ -72,7 +72,8 @@ export class QuestionPacketStore {
   // Clean up expired packets
   cleanup(): void {
     const now = Date.now();
-    for (const [key, packet] of this.cache.entries()) {
+    const entries = Array.from(this.cache.entries());
+    for (const [key, packet] of entries) {
       if (now - packet.generatedAt > this.TTL_MS) {
         this.cache.delete(key);
         console.log(`[QuestionCache] Cleaned up expired packet: ${key}`);
@@ -109,12 +110,40 @@ export class QuestionPacketStore {
     return packetsToChooseFrom[randomIndex];
   }
 
+  // Get any random packet (AI preferred, fallback if needed)
+  getRandomPacket(): QuestionPacket | null {
+    const allPackets = Array.from(this.cache.values())
+      .filter(p => this.isValid(p));
+    
+    if (allPackets.length === 0) {
+      return null;
+    }
+
+    // Prefer AI packets, then fresh packets, then any valid packet
+    const aiPackets = allPackets.filter(p => p.source === "ai");
+    const freshAIPackets = aiPackets.filter(p => this.isFresh(p));
+    
+    let packetsToChooseFrom: QuestionPacket[];
+    if (freshAIPackets.length > 0) {
+      packetsToChooseFrom = freshAIPackets;
+    } else if (aiPackets.length > 0) {
+      packetsToChooseFrom = aiPackets;
+    } else {
+      // Fall back to any valid packet (including fallback questions)
+      packetsToChooseFrom = allPackets;
+    }
+    
+    const randomIndex = Math.floor(Math.random() * packetsToChooseFrom.length);
+    return packetsToChooseFrom[randomIndex];
+  }
+
   // Get cache stats
   getStats(): { total: number; fresh: number; stale: number } {
     let fresh = 0;
     let stale = 0;
     
-    for (const packet of this.cache.values()) {
+    const packets = Array.from(this.cache.values());
+    for (const packet of packets) {
       if (this.isFresh(packet)) {
         fresh++;
       } else {

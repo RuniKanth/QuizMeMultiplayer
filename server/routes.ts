@@ -46,10 +46,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Game flow function
   const startGameFlow = async () => {
     try {
-      // REVERSED FLOW: Select from available AI-cached topics to guarantee news-based questions
-      const aiPacket = questionCache.getRandomAIPacket();
+      // REVERSED FLOW: Select from available cached topics (AI preferred, fallback if needed)
+      let questionPacket = questionCache.getRandomAIPacket();
       
-      if (!aiPacket) {
+      if (!questionPacket) {
         // No AI packets available yet - wait a moment for background worker
         console.log("[QuizMe] No AI packets available, waiting for background generation...");
         
@@ -64,19 +64,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const packet = questionCache.getRandomAIPacket();
           if (packet) {
             console.log("[QuizMe] AI packet now available!");
-            return await startGameFlow(); // Retry
+            questionPacket = packet;
+            break;
           }
         }
         
-        // Still no AI packets after waiting
-        throw new Error("Unable to generate news-based questions at this time. Please try again in a moment.");
+        // Still no AI packets - try fallback packets
+        if (!questionPacket) {
+          console.log("[QuizMe] No AI packets available, checking for fallback questions...");
+          questionPacket = questionCache.getRandomPacket();
+          
+          if (!questionPacket) {
+            throw new Error("Unable to generate questions at this time. Please try again in a moment.");
+          }
+        }
       }
       
-      // Use the AI packet's topics and questions
-      const selectedTopics = aiPacket.topics;
-      const questions = aiPacket.questions;
+      // Use the packet's topics and questions
+      const selectedTopics = questionPacket.topics;
+      const questions = questionPacket.questions;
       
-      console.log(`[QuizMe] Using AI-generated questions from ${new Date(aiPacket.generatedAt).toLocaleTimeString()} for topics: ${selectedTopics.join(", ")}`);
+      if (questionPacket.source === "ai") {
+        console.log(`[QuizMe] Using AI-generated questions from ${new Date(questionPacket.generatedAt).toLocaleTimeString()} for topics: ${selectedTopics.join(", ")}`);
+      } else {
+        console.log(`[QuizMe] Using fallback questions for topics: ${selectedTopics.join(", ")} (AI quota exceeded)`);
+      }
       
       // Set topics in game manager (manually, since we're bypassing startGame's topic selection)
       await gameManager.startGame(); // This sets phase to "topic_reveal"

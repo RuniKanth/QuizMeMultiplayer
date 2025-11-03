@@ -82,8 +82,16 @@ export default function Home() {
         case "answer_result":
           // Only mark question as answered for the current player
           if (message.playerId === currentPlayerId) {
-            setAnsweredQuestions((prev) => new Set([...prev, message.questionId]));
-            setAnswerResults((prev) => new Map([...prev, [message.questionId, message.correct]]));
+            setAnsweredQuestions((prev) => {
+              const newSet = new Set(prev);
+              newSet.add(message.questionId);
+              return newSet;
+            });
+            setAnswerResults((prev) => {
+              const newMap = new Map(prev);
+              newMap.set(message.questionId, message.correct);
+              return newMap;
+            });
           }
           
           // Update scores for all players
