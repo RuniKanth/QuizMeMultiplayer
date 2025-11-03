@@ -128,6 +128,11 @@ export class GameManager {
     return this.state.questions.map(({ id, question }) => ({ id, question }));
   }
 
+  // Get questions WITH correct answers (for results display)
+  getQuestionsWithAnswers(): Question[] {
+    return this.state.questions;
+  }
+
   reset(): void {
     this.state = {
       phase: "lobby",

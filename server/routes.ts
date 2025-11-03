@@ -146,7 +146,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
           
           const winners = gameManager.endQuiz();
-          const questions = gameManager.getState().questions; // Get questions with correct answers
+          const questions = gameManager.getQuestionsWithAnswers(); // Get questions WITH correct answers for results
           
           broadcast({
             type: "game_end",
@@ -293,7 +293,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Find and remove the disconnected player
       let disconnectedPlayerId: string | null = null;
-      for (const [playerId, socket] of playerConnections.entries()) {
+      for (const [playerId, socket] of Array.from(playerConnections.entries())) {
         if (socket === ws) {
           disconnectedPlayerId = playerId;
           playerConnections.delete(playerId);
