@@ -1,5 +1,6 @@
 import { QuestionPacketStore } from "./question-cache";
-import { searchNewsForTopics, generateAIQuestions, generateFallbackQuestions } from "./ai";
+import { fetchTriviaQuestions } from "./trivia-api";
+import { generateFallbackQuestions } from "./ai";
 import type { Question } from "@shared/schema";
 import { v4 as uuidv4 } from "uuid";
 
@@ -72,27 +73,25 @@ export class BackgroundWorker {
     this.generationInProgress.add(key);
 
     try {
-      console.log(`[BackgroundWorker] Generating questions for topics: ${topics.join(", ")}`);
+      console.log(`[BackgroundWorker] Fetching verified trivia questions for topics: ${topics.join(", ")}`);
       
-      // Search for news
-      const { content } = await searchNewsForTopics(topics);
-      
-      // Generate AI questions from news
-      const questionData = await generateAIQuestions(content, topics);
+      // Fetch verified questions from Open Trivia Database
+      const questionData = await fetchTriviaQuestions(topics, 5);
       
       // Convert to Question format with IDs
       const questions: Question[] = questionData.map(q => ({
         id: uuidv4(),
         question: q.question,
         correctAnswer: q.correctAnswer,
+        fullAnswer: q.fullAnswer,
       }));
       
-      // Store in cache
+      // Store in cache as "ai" source (to maintain compatibility with existing code)
       this.questionCache.store(topics, questions, "ai");
       
-      console.log(`[BackgroundWorker] Successfully cached AI questions for: ${topics.join(", ")}`);
+      console.log(`[BackgroundWorker] Successfully cached verified questions for: ${topics.join(", ")}`);
     } catch (error) {
-      console.error(`[BackgroundWorker] Failed to generate AI questions for ${topics.join(", ")}:`, error);
+      console.error(`[BackgroundWorker] Failed to fetch trivia questions for ${topics.join(", ")}:`, error);
       
       // Store fallback instead
       const questionData = generateFallbackQuestions(topics);
@@ -113,17 +112,22 @@ export class BackgroundWorker {
   private async seedInitialQuestions(): Promise<void> {
     console.log("[BackgroundWorker] Seeding initial questions...");
     
-    // Generate 10 random topic combinations for variety
-    for (let i = 0; i < 10; i++) {
+    // Generate only 3 topic combinations to respect Open Trivia DB rate limits (1 req per 5 sec)
+    for (let i = 0; i < 3; i++) {
       const topics = this.selectRandomTopics(5);
-      // Don't await - run in background
-      this.generateForTopics(topics).catch(err => {
+      // Await to ensure sequential execution and respect rate limits
+      await this.generateForTopics(topics).catch(err => {
         console.error("[BackgroundWorker] Seed generation error:", err);
       });
       
-      // Stagger requests to avoid overwhelming APIs
-      await new Promise(resolve => setTimeout(resolve, 2000));
+      // Wait 30 seconds between topic sets to respect Open Trivia DB rate limit
+      // (each topic set makes up to 5 API calls + 1 for fallback = 6 total)
+      if (i < 2) { // Don't wait after the last one
+        console.log("[BackgroundWorker] Waiting 30s before next topic set...");
+        await new Promise(resolve => setTimeout(resolve, 30000));
+      }
     }
+    console.log("[BackgroundWorker] Initial seeding complete");
   }
 
   // Refresh stale packets

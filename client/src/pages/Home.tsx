@@ -20,8 +20,10 @@ export default function Home() {
   const [isConnecting, setIsConnecting] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [answeredQuestions, setAnsweredQuestions] = useState<Set<string>>(new Set());
-  const [answerResults, setAnswerResults] = useState<Map<string, boolean>>(new Map());
+  const [answerResults, setAnswerResults] = useState<Map<string, { correct: boolean; partial: boolean }>>(new Map());
   const [winners, setWinners] = useState<Player[]>([]);
+  const [aiExplanations, setAiExplanations] = useState<Map<string, { explanation: string; correctAnswer: string }>>(new Map());
+  const [postGameInsights, setPostGameInsights] = useState<string | null>(null);
   
   const wsRef = useRef<WebSocket | null>(null);
 
@@ -77,6 +79,8 @@ export default function Home() {
           }));
           setAnsweredQuestions(new Set());
           setAnswerResults(new Map());
+          setAiExplanations(new Map()); // Clear AI explanations for new quiz
+          setPostGameInsights(null); // Clear post-game insights
           break;
 
         case "answer_result":
@@ -89,7 +93,10 @@ export default function Home() {
             });
             setAnswerResults((prev) => {
               const newMap = new Map(prev);
-              newMap.set(message.questionId, message.correct);
+              newMap.set(message.questionId, {
+                correct: message.correct,
+                partial: message.partialCredit || false,
+              });
               return newMap;
             });
           }
@@ -110,6 +117,23 @@ export default function Home() {
             phase: "results",
             questions: message.questions, // Store questions with correct answers
           }));
+          break;
+
+        case "ai_explanation":
+          // Store AI-generated explanation for this question
+          setAiExplanations((prev) => {
+            const newMap = new Map(prev);
+            newMap.set(message.questionId, {
+              explanation: message.explanation,
+              correctAnswer: message.correctAnswer,
+            });
+            return newMap;
+          });
+          break;
+
+        case "post_game_insights":
+          // Store AI post-game insights
+          setPostGameInsights(message.insights);
           break;
 
         case "error":
@@ -199,6 +223,7 @@ export default function Home() {
             onSubmitAnswer={handleSubmitAnswer}
             answeredQuestions={answeredQuestions}
             answerResults={answerResults}
+            aiExplanations={aiExplanations}
           />
         ) : null;
 
@@ -209,6 +234,7 @@ export default function Home() {
             winners={winners}
             questions={gameState.questions}
             onPlayAgain={handlePlayAgain}
+            postGameInsights={postGameInsights}
           />
         );
 

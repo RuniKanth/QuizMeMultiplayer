@@ -6,6 +6,7 @@ import { GameManager } from "./game";
 import { QuestionPacketStore } from "./question-cache";
 import { BackgroundWorker } from "./background-worker";
 import { generateFallbackQuestions } from "./ai";
+import { evaluateAnswer, generateExplanation, generatePostGameInsights } from "./ai-game-master";
 import { v4 as uuidv4 } from "uuid";
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -180,6 +181,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
             type: "game_state",
             state: resultsState, // Also includes correct answers because phase is "results"
           });
+
+          // Generate and broadcast AI post-game insights (Option 1: AI Game Master)
+          generatePostGameInsights(
+            resultsState.players,
+            resultsState.questions
+          ).then((insights) => {
+            broadcast({
+              type: "post_game_insights",
+              insights,
+            });
+          }).catch(err => {
+            console.error("[AI] Failed to generate post-game insights:", err);
+          });
         }, 90000); // 90 seconds
       }, 5000); // 5 second countdown showing topics
     } catch (error) {
@@ -258,20 +272,60 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
           case "submit_answer": {
             try {
+              // First, use AI to evaluate the answer for flexible matching
+              // Use getQuestionForEvaluation to get question WITH answers (not sanitized)
+              const question = gameManager.getQuestionForEvaluation(message.questionId);
+              
+              if (!question) {
+                throw new Error("Question not found");
+              }
+
+              // AI-powered answer evaluation (Option 4: Natural language matching)
+              const evaluation = await evaluateAnswer(
+                message.answer,
+                question.correctAnswer,
+                question.fullAnswer || "",
+                question.question
+              );
+
+              // Submit answer to game manager with AI evaluation
               const result = gameManager.submitAnswer(
                 message.playerId,
                 message.questionId,
-                message.answer
+                message.answer,
+                {
+                  isCorrect: evaluation.isCorrect,
+                  isPartial: evaluation.partialCredit
+                }
               );
 
-              // Broadcast answer result to all players
+              // Broadcast answer result with partial credit and points awarded
               broadcast({
                 type: "answer_result",
                 playerId: message.playerId,
                 questionId: message.questionId,
                 correct: result.correct,
                 newScore: result.newScore,
+                partialCredit: result.partial,
               });
+
+              // Generate AI explanation asynchronously (don't wait for it)
+              generateExplanation(
+                question.question,
+                question.correctAnswer,
+                question.fullAnswer
+              ).then((explanation) => {
+                // Broadcast AI-generated fun fact to all players
+                broadcast({
+                  type: "ai_explanation",
+                  questionId: message.questionId,
+                  explanation,
+                  correctAnswer: question.fullAnswer || question.correctAnswer,
+                });
+              }).catch(err => {
+                console.error("[AI] Failed to generate explanation:", err);
+              });
+
             } catch (error) {
               console.error("Error submitting answer:", error);
               sendToClient(ws, {
@@ -291,11 +345,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
               state: gameManager.getState(),
             });
 
-            // Auto-start if we have 2+ players
+            // Auto-start after a short delay to let players see lobby
             if (gameManager.canStartGame()) {
               setTimeout(async () => {
                 await startGameFlow();
-              }, 100);
+              }, 3000); // 3 second delay to show lobby
             }
             break;
           }

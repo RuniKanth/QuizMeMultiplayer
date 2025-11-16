@@ -9,9 +9,10 @@ interface ResultsProps {
   winners: Player[];
   questions: Array<{ id: string; question: string; correctAnswer: string }>;
   onPlayAgain: () => void;
+  postGameInsights: string | null;
 }
 
-export function Results({ players, winners, questions, onPlayAgain }: ResultsProps) {
+export function Results({ players, winners, questions, onPlayAgain, postGameInsights }: ResultsProps) {
   const sortedPlayers = [...players].sort((a, b) => b.score - a.score);
   const topScore = sortedPlayers[0]?.score || 0;
 
@@ -64,6 +65,19 @@ export function Results({ players, winners, questions, onPlayAgain }: ResultsPro
             {topScore} point{topScore !== 1 ? "s" : ""}
           </p>
         </div>
+
+        {/* AI Post-Game Insights */}
+        {postGameInsights && (
+          <Card className="p-6 mb-8 bg-primary/5 border-primary/20">
+            <h3 className="text-lg font-semibold text-primary mb-3 flex items-center gap-2">
+              <Trophy className="w-5 h-5" />
+              Game Master's Insights
+            </h3>
+            <p className="text-foreground leading-relaxed">
+              {postGameInsights}
+            </p>
+          </Card>
+        )}
 
         <Card className="p-6 mb-8">
           <h3 className="text-lg font-semibold text-foreground mb-4">Final Scores</h3>

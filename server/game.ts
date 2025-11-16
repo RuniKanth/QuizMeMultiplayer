@@ -39,6 +39,11 @@ export class GameManager {
     return { ...this.state };
   }
 
+  // Get question with answer for evaluation (internal use only - not exposed to clients)
+  getQuestionForEvaluation(questionId: string): Question | null {
+    return this.state.questions.find(q => q.id === questionId) || null;
+  }
+
   addPlayer(playerData: InsertPlayer): Player | null {
     if (this.state.players.length >= 4) {
       return null;
@@ -90,7 +95,12 @@ export class GameManager {
     this.state.quizStartTime = Date.now();
   }
 
-  submitAnswer(playerId: string, questionId: string, answer: string): { correct: boolean; newScore: number } {
+  submitAnswer(
+    playerId: string,
+    questionId: string,
+    answer: string,
+    aiEvaluation?: { isCorrect: boolean; isPartial: boolean }
+  ): { correct: boolean; partial: boolean; pointsAwarded: number; newScore: number } {
     const player = this.state.players.find((p) => p.id === playerId);
     if (!player) {
       throw new Error("Player not found");
@@ -98,25 +108,40 @@ export class GameManager {
 
     // Check if already answered this question
     if (player.answers[questionId]) {
-      return { correct: false, newScore: player.score };
+      return { correct: false, partial: false, pointsAwarded: 0, newScore: player.score };
     }
 
     // Store the answer
     player.answers[questionId] = answer;
 
-    // Check if correct
-    const correctAnswer = this.questionAnswers.get(questionId);
-    if (!correctAnswer) {
-      throw new Error("Question not found");
-    }
-
-    const isCorrect = answer.trim().toLowerCase() === correctAnswer.toLowerCase();
+    // Check if correct (use AI evaluation if provided, otherwise fall back to simple match)
+    let isCorrect: boolean;
+    let isPartial: boolean = false;
     
+    if (aiEvaluation) {
+      // Use AI evaluation result
+      isCorrect = aiEvaluation.isCorrect;
+      isPartial = aiEvaluation.isPartial;
+    } else {
+      // Fallback to simple case-insensitive match
+      const correctAnswer = this.questionAnswers.get(questionId);
+      if (!correctAnswer) {
+        throw new Error("Question not found");
+      }
+      isCorrect = answer.trim().toLowerCase() === correctAnswer.toLowerCase();
+    }
+    
+    // Award points
+    let pointsAwarded = 0;
     if (isCorrect) {
+      pointsAwarded = 1;
       player.score += 1;
+    } else if (isPartial) {
+      pointsAwarded = 0.5;
+      player.score += 0.5;
     }
 
-    return { correct: isCorrect, newScore: player.score };
+    return { correct: isCorrect, partial: isPartial, pointsAwarded, newScore: player.score };
   }
 
   endQuiz(): Player[] {

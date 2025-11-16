@@ -13,7 +13,8 @@ interface QuizProps {
   quizStartTime: number;
   onSubmitAnswer: (questionId: string, answer: string) => void;
   answeredQuestions: Set<string>;
-  answerResults: Map<string, boolean>;
+  answerResults: Map<string, { correct: boolean; partial: boolean }>;
+  aiExplanations: Map<string, { explanation: string; correctAnswer: string }>;
 }
 
 export function Quiz({
@@ -24,6 +25,7 @@ export function Quiz({
   onSubmitAnswer,
   answeredQuestions,
   answerResults,
+  aiExplanations,
 }: QuizProps) {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [timeLeft, setTimeLeft] = useState(90);
@@ -112,7 +114,9 @@ export function Quiz({
         <div className="space-y-6">
           {questions.map((question, index) => {
             const isAnswered = answeredQuestions.has(question.id);
-            const isCorrect = answerResults.get(question.id);
+            const result = answerResults.get(question.id);
+            const isCorrect = result?.correct === true;
+            const isPartial = result?.partial === true;
 
             return (
               <Card
@@ -151,6 +155,8 @@ export function Quiz({
                           isAnswered
                             ? isCorrect
                               ? "border-2 border-green-500"
+                              : isPartial
+                              ? "border-2 border-yellow-500"
                               : "border-2 border-red-500"
                             : ""
                         }`}
@@ -178,9 +184,33 @@ export function Quiz({
                     </div>
 
                     {isAnswered && (
-                      <p className="text-sm text-muted-foreground">
-                        {isCorrect ? "Correct! +1 point" : "Submitted"}
-                      </p>
+                      <div className="space-y-2">
+                        <p className={`text-sm font-medium ${
+                          isCorrect 
+                            ? "text-green-600" 
+                            : isPartial 
+                            ? "text-yellow-600" 
+                            : "text-muted-foreground"
+                        }`}>
+                          {isCorrect 
+                            ? "Correct! +1 point" 
+                            : isPartial
+                            ? "Partial Credit! +0.5 points"
+                            : "Submitted"}
+                        </p>
+                        
+                        {/* AI-generated explanation */}
+                        {aiExplanations.has(question.id) && (
+                          <Card className="p-4 bg-primary/5 border-primary/20">
+                            <p className="text-sm font-semibold text-primary mb-1">
+                              💡 Did you know?
+                            </p>
+                            <p className="text-sm text-foreground leading-relaxed">
+                              {aiExplanations.get(question.id)?.explanation}
+                            </p>
+                          </Card>
+                        )}
+                      </div>
                     )}
                   </div>
                 </div>

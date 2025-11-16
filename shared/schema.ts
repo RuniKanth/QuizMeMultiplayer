@@ -35,11 +35,13 @@ export type Player = z.infer<typeof playerSchema>;
 export const insertPlayerSchema = playerSchema.omit({ id: true, score: true, answers: true });
 export type InsertPlayer = z.infer<typeof insertPlayerSchema>;
 
-// Question Schema
+// Question Schema (enhanced with AI features)
 export const questionSchema = z.object({
   id: z.string(),
   question: z.string(),
   correctAnswer: z.string(),
+  fullAnswer: z.string().optional(), // Full answer for AI to reference (e.g., "Central Processing Unit" vs "Central")
+  explanation: z.string().optional(), // AI-generated fun fact/explanation
 });
 
 export type Question = z.infer<typeof questionSchema>;
@@ -79,5 +81,7 @@ export type WSServerMessage =
   | { type: "topics_selected"; topics: string[] }
   | { type: "countdown_start"; startTime: number }
   | { type: "quiz_start"; questions: Omit<Question, "correctAnswer">[]; startTime: number }
-  | { type: "answer_result"; playerId: string; questionId: string; correct: boolean; newScore: number }
-  | { type: "game_end"; winners: Player[]; questions: Question[] };
+  | { type: "answer_result"; playerId: string; questionId: string; correct: boolean; newScore: number; partialCredit?: boolean }
+  | { type: "ai_explanation"; questionId: string; explanation: string; correctAnswer: string }
+  | { type: "game_end"; winners: Player[]; questions: Question[] }
+  | { type: "post_game_insights"; insights: string };
