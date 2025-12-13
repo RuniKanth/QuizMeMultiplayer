@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Link } from "wouter";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -41,12 +40,15 @@ export function Lobby({ players, currentPlayerId, onJoin, onStartGame, isConnect
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <div className="w-full max-w-6xl mx-auto">
         <div className="absolute top-4 right-4">
-          <Link href="/admin">
-            <Button variant="outline" size="sm" data-testid="button-admin">
-              <Settings className="h-4 w-4 mr-2" />
-              Admin
-            </Button>
-          </Link>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => window.open("/admin", "_blank")}
+            data-testid="button-admin"
+          >
+            <Settings className="h-4 w-4 mr-2" />
+            Admin
+          </Button>
         </div>
 
         <div className="text-center mb-8">

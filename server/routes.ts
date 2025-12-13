@@ -98,6 +98,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
   });
 
+  // Admin authentication endpoint
+  app.post("/api/admin/login", (req, res) => {
+    const { username, password } = req.body;
+    
+    const adminUsername = process.env.ADMIN_USERNAME;
+    const adminPassword = process.env.ADMIN_PASSWORD;
+    
+    if (!adminUsername || !adminPassword) {
+      console.error("[Admin] Admin credentials not configured");
+      return res.status(500).json({ error: "Admin credentials not configured" });
+    }
+    
+    if (username === adminUsername && password === adminPassword) {
+      const token = uuidv4();
+      return res.json({ success: true, token });
+    }
+    
+    return res.status(401).json({ error: "Invalid credentials" });
+  });
+
   // Broadcast to all connected clients
   const broadcast = (message: WSServerMessage) => {
     const data = JSON.stringify(message);
