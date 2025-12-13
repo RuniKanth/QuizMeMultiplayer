@@ -10,19 +10,29 @@ The application uses WebSocket connections for real-time gameplay synchronizatio
 
 Preferred communication style: Simple, everyday language.
 
-## Recent Changes (November 3, 2025)
+## Recent Changes (December 13, 2025)
 
-### Bug Fixes
-- **Empty Correct Answers**: Modified `GameManager.getState()` to return questions with correct answers when phase is "results" while maintaining security during quiz phase
-- **Topic Display**: Fixed game flow to properly show selected topics with countdown timer (5 seconds) before quiz starts
-  - TopicReveal component now displays both topics AND countdown together
-  - Phase flow: lobby → countdown (shows topics + timer) → quiz → results
-- **Case-Insensitive Matching**: Confirmed working correctly via `.toLowerCase()` in submitAnswer method
+### Admin Console Feature
+- **Admin Console UI**: New `/admin` route with full game configuration interface
+- **Player Settings**: Configurable min (1-10) and max (1-20) players
+- **Game Modes**:
+  - **General Knowledge**: Uses pre-cached AI trivia questions from news
+  - **Screen Scrape**: Enter any website URL, AI generates 5 questions from content
+- **Real-time Settings Broadcast**: Admin changes instantly update all connected players via WebSocket
+- **REST API Endpoints**:
+  - `GET /api/admin/settings` - Retrieve current settings
+  - `PUT /api/admin/settings` - Update settings with validation
+  - `GET /api/admin/status` - Get current game phase and player count
 
-### Previous Enhancements
-- Enhanced AI prompts to generate natural-sounding questions instead of copy-pasted news
-- Implemented comprehensive results with all questions, correct answers, and ✅/❌ performance indicators
-- Added synchronous countdown broadcast for all players
+### New Files
+- `server/scrape-service.ts` - Website fetching, parsing, and OpenAI question generation
+- `client/src/pages/Admin.tsx` - Admin console UI with forms
+
+### Previous Changes (November 3, 2025)
+- **Empty Correct Answers Fix**: Modified `GameManager.getState()` to return questions with correct answers when phase is "results"
+- **Topic Display Fix**: Fixed game flow to properly show selected topics with countdown timer
+- **Enhanced AI Prompts**: Natural-sounding questions instead of copy-pasted news
+- **Comprehensive Results**: All questions with correct answers and performance indicators
 
 ## System Architecture
 
