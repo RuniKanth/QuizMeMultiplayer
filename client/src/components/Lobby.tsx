@@ -3,7 +3,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Users, Loader2, Settings, Globe, BookOpen } from "lucide-react";
+import { Users, Loader2, Settings } from "lucide-react";
 import type { Player, AdminSettings } from "@shared/schema";
 
 interface LobbyProps {
@@ -59,21 +59,13 @@ export function Lobby({ players, currentPlayerId, onJoin, onStartGame, isConnect
             Real-time multiplayer quiz game powered by AI
           </p>
           
-          <div className="flex items-center justify-center gap-2 mt-4">
-            <Badge variant="outline" className="text-sm">
-              {gameMode === "screen_scrape" ? (
-                <>
-                  <Globe className="h-3 w-3 mr-1" />
-                  {adminSettings?.scrapeCompanyName || "Custom Quiz"}
-                </>
-              ) : (
-                <>
-                  <BookOpen className="h-3 w-3 mr-1" />
-                  General Knowledge
-                </>
-              )}
-            </Badge>
-          </div>
+          <p className="text-muted-foreground text-sm mt-2" data-testid="text-game-mode">
+            {gameMode === "screen_scrape" ? (
+              <>You are playing a custom game with questions from {adminSettings?.scrapeCompanyName || "a custom source"}</>
+            ) : (
+              <>You are playing in General Knowledge mode</>
+            )}
+          </p>
         </div>
 
         {!hasJoined ? (
