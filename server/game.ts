@@ -1,10 +1,17 @@
 import { randomUUID } from "crypto";
-import type { GameState, Player, Question, InsertPlayer } from "@shared/schema";
+import type { GameState, Player, Question, InsertPlayer, AdminSettings } from "@shared/schema";
 import { TOPIC_BANK } from "@shared/schema";
+
+const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
+  gameMode: "general_knowledge",
+  minPlayers: 2,
+  maxPlayers: 4,
+};
 
 export class GameManager {
   private state: GameState;
   private questionAnswers: Map<string, string> = new Map();
+  private adminSettings: AdminSettings = { ...DEFAULT_ADMIN_SETTINGS };
 
   constructor() {
     this.state = {
@@ -14,7 +21,19 @@ export class GameManager {
       questions: [],
       quizStartTime: null,
       countdownStartTime: null,
+      adminSettings: this.adminSettings,
     };
+  }
+
+  getAdminSettings(): AdminSettings {
+    return { ...this.adminSettings };
+  }
+
+  updateAdminSettings(settings: Partial<AdminSettings>): AdminSettings {
+    this.adminSettings = { ...this.adminSettings, ...settings };
+    this.state.adminSettings = this.adminSettings;
+    console.log("[GameManager] Admin settings updated:", this.adminSettings);
+    return this.adminSettings;
   }
 
   getState(): GameState {
@@ -45,7 +64,7 @@ export class GameManager {
   }
 
   addPlayer(playerData: InsertPlayer): Player | null {
-    if (this.state.players.length >= 4) {
+    if (this.state.players.length >= this.adminSettings.maxPlayers) {
       return null;
     }
 
@@ -61,12 +80,24 @@ export class GameManager {
   }
 
   canStartGame(): boolean {
-    return this.state.players.length >= 2 && this.state.players.length <= 4;
+    const playerCount = this.state.players.length;
+    return playerCount >= this.adminSettings.minPlayers && playerCount <= this.adminSettings.maxPlayers;
+  }
+
+  getGameMode(): AdminSettings["gameMode"] {
+    return this.adminSettings.gameMode;
+  }
+
+  getScrapeConfig(): { url?: string; companyName?: string } {
+    return {
+      url: this.adminSettings.scrapeUrl,
+      companyName: this.adminSettings.scrapeCompanyName,
+    };
   }
 
   async startGame(): Promise<void> {
     if (!this.canStartGame()) {
-      throw new Error("Need 2-4 players to start");
+      throw new Error(`Need ${this.adminSettings.minPlayers}-${this.adminSettings.maxPlayers} players to start`);
     }
 
     // Select 5 random topics
@@ -171,12 +202,12 @@ export class GameManager {
       questions: [],
       quizStartTime: null,
       countdownStartTime: null,
+      adminSettings: this.adminSettings,
     };
     this.questionAnswers.clear();
   }
 
   resetForNewRound(): void {
-    // Keep players, reset everything else
     const currentPlayers = this.state.players.map(p => ({
       ...p,
       score: 0,
@@ -190,6 +221,7 @@ export class GameManager {
       questions: [],
       quizStartTime: null,
       countdownStartTime: null,
+      adminSettings: this.adminSettings,
     };
     this.questionAnswers.clear();
   }

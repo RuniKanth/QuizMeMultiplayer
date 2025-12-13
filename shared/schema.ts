@@ -8,6 +8,22 @@ export type GamePhase =
   | "quiz" 
   | "results";
 
+// Game Mode Types
+export type GameMode = "general_knowledge" | "screen_scrape";
+
+// Admin Settings Schema
+export const adminSettingsSchema = z.object({
+  gameMode: z.enum(["general_knowledge", "screen_scrape"]).default("general_knowledge"),
+  minPlayers: z.number().min(1).max(10).default(2),
+  maxPlayers: z.number().min(1).max(20).default(4),
+  scrapeUrl: z.string().url().optional(),
+  scrapeCompanyName: z.string().optional(),
+});
+
+export type AdminSettings = z.infer<typeof adminSettingsSchema>;
+
+export const updateAdminSettingsSchema = adminSettingsSchema.partial();
+
 // Topic Bank
 export const TOPIC_BANK = [
   "Current News",
@@ -63,6 +79,7 @@ export const gameStateSchema = z.object({
   questions: z.array(questionSchema).default([]),
   quizStartTime: z.number().nullable().default(null),
   countdownStartTime: z.number().nullable().default(null),
+  adminSettings: adminSettingsSchema.optional(),
 });
 
 export type GameState = z.infer<typeof gameStateSchema>;
@@ -84,4 +101,5 @@ export type WSServerMessage =
   | { type: "answer_result"; playerId: string; questionId: string; correct: boolean; newScore: number; partialCredit?: boolean }
   | { type: "ai_explanation"; questionId: string; explanation: string; correctAnswer: string }
   | { type: "game_end"; winners: Player[]; questions: Question[] }
-  | { type: "post_game_insights"; insights: string };
+  | { type: "post_game_insights"; insights: string }
+  | { type: "admin_settings"; settings: AdminSettings };
