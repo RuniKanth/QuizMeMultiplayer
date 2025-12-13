@@ -41,17 +41,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: validation.error.message });
       }
       
-      const updatedSettings = gameManager.updateAdminSettings(validation.data);
+      const data = validation.data;
+      
+      // Cross-field validation
+      const currentSettings = gameManager.getAdminSettings();
+      const newMin = data.minPlayers ?? currentSettings.minPlayers;
+      const newMax = data.maxPlayers ?? currentSettings.maxPlayers;
+      
+      if (newMin > newMax) {
+        return res.status(400).json({ error: "Minimum players cannot exceed maximum players" });
+      }
+      
+      if (data.gameMode === "screen_scrape" && !data.scrapeUrl && !currentSettings.scrapeUrl) {
+        return res.status(400).json({ error: "Website URL is required for Screen Scrape mode" });
+      }
+      
+      const updatedSettings = gameManager.updateAdminSettings(data);
       
       // Broadcast to all connected clients
       const message: WSServerMessage = {
         type: "admin_settings",
         settings: updatedSettings,
       };
-      const data = JSON.stringify(message);
+      const msgData = JSON.stringify(message);
       clients.forEach((client) => {
         if (client.readyState === WebSocket.OPEN) {
-          client.send(data);
+          client.send(msgData);
         }
       });
 
@@ -117,11 +132,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         
         console.log(`[QuizMe] Screen Scrape Mode - Generating questions from: ${scrapeConfig.url}`);
         
-        broadcast({
-          type: "error",
-          message: `Generating questions from ${scrapeConfig.companyName || 'website'}...`,
-        });
-        
         try {
           questions = await scrapeAndGenerateQuestions(scrapeConfig.url, scrapeConfig.companyName);
           selectedTopics = [scrapeConfig.companyName || "Company Quiz"];
@@ -136,11 +146,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         
         if (!questionPacket) {
           console.log("[QuizMe] No AI packets available, waiting for background generation...");
-          
-          broadcast({
-            type: "error",
-            message: "Preparing news-based questions, please wait a moment...",
-          });
           
           for (let i = 0; i < 6; i++) {
             await new Promise(resolve => setTimeout(resolve, 500));
