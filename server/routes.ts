@@ -1,12 +1,14 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { WebSocketServer, WebSocket } from "ws";
-import type { WSClientMessage, WSServerMessage, Question } from "@shared/schema";
+import type { WSClientMessage, WSServerMessage, Question, AdminSettings } from "@shared/schema";
+import { updateAdminSettingsSchema } from "@shared/schema";
 import { GameManager } from "./game";
 import { QuestionPacketStore } from "./question-cache";
 import { BackgroundWorker } from "./background-worker";
 import { generateFallbackQuestions } from "./ai";
 import { evaluateAnswer, generateExplanation, generatePostGameInsights } from "./ai-game-master";
+import { scrapeAndGenerateQuestions } from "./scrape-service";
 import { v4 as uuidv4 } from "uuid";
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -26,6 +28,60 @@ export async function registerRoutes(app: Express): Promise<Server> {
   backgroundWorker.start();
   
   console.log("[QuizMe] Background worker started for news-based question generation");
+
+  // Admin Settings REST API endpoints
+  app.get("/api/admin/settings", (req, res) => {
+    res.json(gameManager.getAdminSettings());
+  });
+
+  app.put("/api/admin/settings", (req, res) => {
+    try {
+      const validation = updateAdminSettingsSchema.safeParse(req.body);
+      if (!validation.success) {
+        return res.status(400).json({ error: validation.error.message });
+      }
+      
+      const updatedSettings = gameManager.updateAdminSettings(validation.data);
+      
+      // Broadcast to all connected clients
+      const message: WSServerMessage = {
+        type: "admin_settings",
+        settings: updatedSettings,
+      };
+      const data = JSON.stringify(message);
+      clients.forEach((client) => {
+        if (client.readyState === WebSocket.OPEN) {
+          client.send(data);
+        }
+      });
+
+      // Also broadcast updated game state so lobby reflects new settings
+      const gameStateMsg: WSServerMessage = {
+        type: "game_state",
+        state: gameManager.getState(),
+      };
+      clients.forEach((client) => {
+        if (client.readyState === WebSocket.OPEN) {
+          client.send(JSON.stringify(gameStateMsg));
+        }
+      });
+      
+      res.json(updatedSettings);
+    } catch (error) {
+      console.error("[Admin] Error updating settings:", error);
+      res.status(500).json({ error: "Failed to update settings" });
+    }
+  });
+
+  // Get current game status for admin
+  app.get("/api/admin/status", (req, res) => {
+    const state = gameManager.getState();
+    res.json({
+      phase: state.phase,
+      playerCount: state.players.length,
+      settings: gameManager.getAdminSettings(),
+    });
+  });
 
   // Broadcast to all connected clients
   const broadcast = (message: WSServerMessage) => {
@@ -47,52 +103,84 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Game flow function
   const startGameFlow = async () => {
     try {
-      // REVERSED FLOW: Select from available cached topics (AI preferred, fallback if needed)
-      let questionPacket = questionCache.getRandomAIPacket();
+      const gameMode = gameManager.getGameMode();
+      let selectedTopics: string[] = [];
+      let questions: Question[] = [];
       
-      if (!questionPacket) {
-        // No AI packets available yet - wait a moment for background worker
-        console.log("[QuizMe] No AI packets available, waiting for background generation...");
+      if (gameMode === "screen_scrape") {
+        // Screen Scrape Mode: Generate questions from website content
+        const scrapeConfig = gameManager.getScrapeConfig();
+        
+        if (!scrapeConfig.url) {
+          throw new Error("No website URL configured for Screen Scrape mode. Admin must set a URL.");
+        }
+        
+        console.log(`[QuizMe] Screen Scrape Mode - Generating questions from: ${scrapeConfig.url}`);
         
         broadcast({
           type: "error",
-          message: "Preparing news-based questions, please wait a moment...",
+          message: `Generating questions from ${scrapeConfig.companyName || 'website'}...`,
         });
         
-        // Wait up to 3 seconds for at least one AI packet
-        for (let i = 0; i < 6; i++) {
-          await new Promise(resolve => setTimeout(resolve, 500));
-          const packet = questionCache.getRandomAIPacket();
-          if (packet) {
-            console.log("[QuizMe] AI packet now available!");
-            questionPacket = packet;
-            break;
+        try {
+          questions = await scrapeAndGenerateQuestions(scrapeConfig.url, scrapeConfig.companyName);
+          selectedTopics = [scrapeConfig.companyName || "Company Quiz"];
+          console.log(`[QuizMe] Generated ${questions.length} questions from scraped content`);
+        } catch (scrapeError) {
+          console.error("[QuizMe] Screen scrape failed:", scrapeError);
+          throw new Error(`Failed to generate questions from website: ${scrapeError instanceof Error ? scrapeError.message : 'Unknown error'}`);
+        }
+      } else {
+        // General Knowledge Mode: Use cached trivia questions
+        let questionPacket = questionCache.getRandomAIPacket();
+        
+        if (!questionPacket) {
+          console.log("[QuizMe] No AI packets available, waiting for background generation...");
+          
+          broadcast({
+            type: "error",
+            message: "Preparing news-based questions, please wait a moment...",
+          });
+          
+          for (let i = 0; i < 6; i++) {
+            await new Promise(resolve => setTimeout(resolve, 500));
+            const packet = questionCache.getRandomAIPacket();
+            if (packet) {
+              console.log("[QuizMe] AI packet now available!");
+              questionPacket = packet;
+              break;
+            }
+          }
+          
+          if (!questionPacket) {
+            console.log("[QuizMe] No AI packets available, checking for fallback questions...");
+            questionPacket = questionCache.getRandomPacket();
+            
+            if (!questionPacket) {
+              throw new Error("Unable to generate questions at this time. Please try again in a moment.");
+            }
           }
         }
         
-        // Still no AI packets - try fallback packets
-        if (!questionPacket) {
-          console.log("[QuizMe] No AI packets available, checking for fallback questions...");
-          questionPacket = questionCache.getRandomPacket();
-          
-          if (!questionPacket) {
-            throw new Error("Unable to generate questions at this time. Please try again in a moment.");
-          }
+        selectedTopics = questionPacket.topics;
+        questions = questionPacket.questions;
+        
+        if (questionPacket.source === "ai") {
+          console.log(`[QuizMe] Using AI-generated questions from ${new Date(questionPacket.generatedAt).toLocaleTimeString()} for topics: ${selectedTopics.join(", ")}`);
+        } else {
+          console.log(`[QuizMe] Using fallback questions for topics: ${selectedTopics.join(", ")} (AI quota exceeded)`);
         }
-      }
-      
-      // Use the packet's topics and questions
-      const selectedTopics = questionPacket.topics;
-      const questions = questionPacket.questions;
-      
-      if (questionPacket.source === "ai") {
-        console.log(`[QuizMe] Using AI-generated questions from ${new Date(questionPacket.generatedAt).toLocaleTimeString()} for topics: ${selectedTopics.join(", ")}`);
-      } else {
-        console.log(`[QuizMe] Using fallback questions for topics: ${selectedTopics.join(", ")} (AI quota exceeded)`);
+        
+        if (questionCache.needsRefresh(selectedTopics)) {
+          console.log("[QuizMe] Triggering background refresh for stale packet");
+          backgroundWorker.generateForTopics(selectedTopics).catch(err => {
+            console.error("[QuizMe] Background refresh failed:", err);
+          });
+        }
       }
       
       // Set topics in game manager (manually, since we're bypassing startGame's topic selection)
-      await gameManager.startGame(); // This sets phase to "topic_reveal"
+      await gameManager.startGame();
       gameManager.getState().selectedTopics = selectedTopics;
       
       // Set questions in game manager
@@ -119,14 +207,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         type: "countdown_start",
         startTime: countdownStartTime,
       });
-      
-      // If this packet is stale, trigger background refresh
-      if (questionCache.needsRefresh(selectedTopics)) {
-        console.log("[QuizMe] Triggering background refresh for stale packet");
-        backgroundWorker.generateForTopics(selectedTopics).catch(err => {
-          console.error("[QuizMe] Background refresh failed:", err);
-        });
-      }
 
       // After 5 second countdown, start quiz
       setTimeout(() => {
