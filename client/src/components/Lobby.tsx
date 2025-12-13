@@ -1,10 +1,11 @@
 import { useState } from "react";
+import { Link } from "wouter";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Users, Loader2 } from "lucide-react";
-import type { Player } from "@shared/schema";
+import { Users, Loader2, Settings, Globe, BookOpen } from "lucide-react";
+import type { Player, AdminSettings } from "@shared/schema";
 
 interface LobbyProps {
   players: Player[];
@@ -13,15 +14,20 @@ interface LobbyProps {
   onStartGame: () => void;
   isConnecting: boolean;
   error: string | null;
+  adminSettings?: AdminSettings;
 }
 
-export function Lobby({ players, currentPlayerId, onJoin, onStartGame, isConnecting, error }: LobbyProps) {
+export function Lobby({ players, currentPlayerId, onJoin, onStartGame, isConnecting, error, adminSettings }: LobbyProps) {
   const [playerName, setPlayerName] = useState("");
   const [isJoining, setIsJoining] = useState(false);
   
+  const minPlayers = adminSettings?.minPlayers ?? 2;
+  const maxPlayers = adminSettings?.maxPlayers ?? 4;
+  const gameMode = adminSettings?.gameMode ?? "general_knowledge";
+  
   const hasJoined = currentPlayerId !== null;
-  const canStartGame = players.length >= 2 && players.length <= 4 && hasJoined;
-  const isFull = players.length >= 4;
+  const canStartGame = players.length >= minPlayers && players.length <= maxPlayers && hasJoined;
+  const isFull = players.length >= maxPlayers;
 
   const handleJoin = (e: React.FormEvent) => {
     e.preventDefault();
@@ -34,6 +40,15 @@ export function Lobby({ players, currentPlayerId, onJoin, onStartGame, isConnect
   return (
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <div className="w-full max-w-6xl mx-auto">
+        <div className="absolute top-4 right-4">
+          <Link href="/admin">
+            <Button variant="outline" size="sm" data-testid="button-admin">
+              <Settings className="h-4 w-4 mr-2" />
+              Admin
+            </Button>
+          </Link>
+        </div>
+
         <div className="text-center mb-8">
           <h1 className="font-display text-5xl md:text-6xl font-bold text-foreground mb-4">
             QuizMe
@@ -41,6 +56,22 @@ export function Lobby({ players, currentPlayerId, onJoin, onStartGame, isConnect
           <p className="text-muted-foreground text-base md:text-lg">
             Real-time multiplayer quiz game powered by AI
           </p>
+          
+          <div className="flex items-center justify-center gap-2 mt-4">
+            <Badge variant="outline" className="text-sm">
+              {gameMode === "screen_scrape" ? (
+                <>
+                  <Globe className="h-3 w-3 mr-1" />
+                  {adminSettings?.scrapeCompanyName || "Custom Quiz"}
+                </>
+              ) : (
+                <>
+                  <BookOpen className="h-3 w-3 mr-1" />
+                  General Knowledge
+                </>
+              )}
+            </Badge>
+          </div>
         </div>
 
         {!hasJoined ? (
@@ -52,8 +83,8 @@ export function Lobby({ players, currentPlayerId, onJoin, onStartGame, isConnect
               <h2 className="text-2xl font-semibold text-foreground mb-2">Join the Game</h2>
               <p className="text-sm text-muted-foreground">
                 {isFull 
-                  ? "Maximum capacity reached (4/4 players)" 
-                  : `${players.length}/4 players waiting`}
+                  ? `Maximum capacity reached (${maxPlayers}/${maxPlayers} players)` 
+                  : `${players.length}/${maxPlayers} players waiting`}
               </p>
             </div>
 
@@ -123,7 +154,7 @@ export function Lobby({ players, currentPlayerId, onJoin, onStartGame, isConnect
               ))}
               
               {/* Empty slots */}
-              {Array.from({ length: 4 - players.length }).map((_, i) => (
+              {Array.from({ length: Math.min(maxPlayers, 8) - players.length }).map((_, i) => (
                 <Card
                   key={`empty-${i}`}
                   className="p-6 border-2 border-dashed opacity-50"
@@ -138,9 +169,9 @@ export function Lobby({ players, currentPlayerId, onJoin, onStartGame, isConnect
 
             <div className="text-center">
               <p className="text-sm text-muted-foreground">
-                {players.length === 1 
-                  ? "Need at least 2 players to start..." 
-                  : players.length === 4 
+                {players.length < minPlayers 
+                  ? `Need at least ${minPlayers} players to start...` 
+                  : players.length >= maxPlayers 
                     ? "All players ready! Starting soon..." 
                     : "More players can join..."}
               </p>

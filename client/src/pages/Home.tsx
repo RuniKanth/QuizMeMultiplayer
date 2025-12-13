@@ -4,7 +4,7 @@ import { TopicReveal } from "@/components/TopicReveal";
 import { Countdown } from "@/components/Countdown";
 import { Quiz } from "@/components/Quiz";
 import { Results } from "@/components/Results";
-import type { GameState, Player, Question, WSClientMessage, WSServerMessage } from "@shared/schema";
+import type { GameState, Player, Question, WSClientMessage, WSServerMessage, AdminSettings } from "@shared/schema";
 
 export default function Home() {
   const [gameState, setGameState] = useState<GameState>({
@@ -132,8 +132,14 @@ export default function Home() {
           break;
 
         case "post_game_insights":
-          // Store AI post-game insights
           setPostGameInsights(message.insights);
+          break;
+
+        case "admin_settings":
+          setGameState((prev) => ({
+            ...prev,
+            adminSettings: message.settings,
+          }));
           break;
 
         case "error":
@@ -203,6 +209,7 @@ export default function Home() {
             onStartGame={handleStartGame}
             isConnecting={isConnecting}
             error={error}
+            adminSettings={gameState.adminSettings}
           />
         );
 
