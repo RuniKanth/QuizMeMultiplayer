@@ -37,7 +37,7 @@ export function Lobby({ players, currentPlayerId, onJoin, onStartGame, isConnect
   };
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-4">
+    <div className="bg-background py-8 px-4">
       <div className="w-full max-w-6xl mx-auto">
         <div className="absolute top-4 right-4">
           <Button
@@ -51,15 +51,15 @@ export function Lobby({ players, currentPlayerId, onJoin, onStartGame, isConnect
           </Button>
         </div>
 
-        <div className="text-center mb-8">
-          <h1 className="font-display text-5xl md:text-6xl font-bold text-foreground mb-4">
+        <div className="text-center mb-6">
+          <h1 className="font-display text-4xl md:text-5xl font-bold text-foreground mb-2">
             QuizMe
           </h1>
-          <p className="text-muted-foreground text-base md:text-lg">
+          <p className="text-muted-foreground text-sm md:text-base">
             Real-time multiplayer quiz game powered by AI
           </p>
           
-          <p className="text-muted-foreground text-sm mt-2" data-testid="text-game-mode">
+          <p className="text-muted-foreground text-xs mt-1" data-testid="text-game-mode">
             {gameMode === "screen_scrape" ? (
               <>You are playing a custom game with questions from {adminSettings?.scrapeCompanyName || "a custom source"}</>
             ) : (
@@ -69,12 +69,12 @@ export function Lobby({ players, currentPlayerId, onJoin, onStartGame, isConnect
         </div>
 
         {!hasJoined ? (
-          <Card className="max-w-md mx-auto p-8">
-            <div className="mb-6 text-center">
-              <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 mb-4">
-                <Users className="w-8 h-8 text-primary" />
+          <Card className="max-w-md mx-auto p-6">
+            <div className="mb-4 text-center">
+              <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-primary/10 mb-3">
+                <Users className="w-6 h-6 text-primary" />
               </div>
-              <h2 className="text-2xl font-semibold text-foreground mb-2">Join the Game</h2>
+              <h2 className="text-xl font-semibold text-foreground mb-1">Join the Game</h2>
               <p className="text-sm text-muted-foreground">
                 {isFull 
                   ? `Maximum capacity reached (${maxPlayers}/${maxPlayers} players)` 
@@ -82,7 +82,7 @@ export function Lobby({ players, currentPlayerId, onJoin, onStartGame, isConnect
               </p>
             </div>
 
-            <form onSubmit={handleJoin} className="space-y-4">
+            <form onSubmit={handleJoin} className="space-y-3">
               <div>
                 <Input
                   data-testid="input-player-name"
@@ -90,7 +90,7 @@ export function Lobby({ players, currentPlayerId, onJoin, onStartGame, isConnect
                   placeholder="Enter your name"
                   value={playerName}
                   onChange={(e) => setPlayerName(e.target.value)}
-                  className="h-14 text-xl"
+                  className="h-11 text-lg"
                   maxLength={50}
                   disabled={isFull || isConnecting || isJoining}
                   autoFocus
@@ -106,7 +106,7 @@ export function Lobby({ players, currentPlayerId, onJoin, onStartGame, isConnect
               <Button
                 data-testid="button-join-game"
                 type="submit"
-                className="w-full h-12 text-base font-semibold uppercase tracking-wide"
+                className="w-full h-10 text-sm font-semibold uppercase tracking-wide"
                 disabled={!playerName.trim() || isFull || isConnecting || isJoining}
               >
                 {isConnecting || isJoining ? (
