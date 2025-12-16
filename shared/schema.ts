@@ -26,7 +26,7 @@ export const updateAdminSettingsSchema = adminSettingsSchema.partial();
 
 // Topic Bank
 export const TOPIC_BANK = [
-  "Current News",
+  "Current Events",
   "Sports",
   "Entertainment",
   "Lifestyle",
@@ -37,6 +37,15 @@ export const TOPIC_BANK = [
   "Business",
   "Stock Market"
 ] as const;
+
+// Current Events Subtopics with source URLs
+export const CURRENT_EVENTS_SUBTOPICS = {
+  "Current News": "https://news.google.com",
+  "Current Sports": "https://www.espn.com",
+  "Current Entertainment": "https://www.msn.com/en-us/entertainment",
+} as const;
+
+export type CurrentEventsSubtopic = keyof typeof CURRENT_EVENTS_SUBTOPICS;
 
 // Player Schema
 export const playerSchema = z.object({

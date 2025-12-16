@@ -16,8 +16,8 @@ interface OpenTDBResponse {
 }
 
 // Map our topics to Open Trivia DB category IDs
+// Note: "Current Events" is handled by current-events-service.ts (agentic scraping)
 const TOPIC_TO_CATEGORY_MAP: Record<string, number> = {
-  "Current News": 9,        // General Knowledge (closest to current events)
   "Sports": 21,             // Sports
   "Entertainment": 11,      // Entertainment: Film
   "Lifestyle": 17,          // Science & Nature (health/wellness)
@@ -28,6 +28,11 @@ const TOPIC_TO_CATEGORY_MAP: Record<string, number> = {
   "Business": 9,            // General Knowledge
   "Stock Market": 9,        // General Knowledge
 };
+
+// Current Events is handled specially by agentic scraping
+export function isCurrentEventsTopic(topic: string): boolean {
+  return topic === "Current Events";
+}
 
 // Decode HTML entities in Open Trivia DB responses
 function decodeHTMLEntities(text: string): string {

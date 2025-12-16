@@ -1,0 +1,272 @@
+import OpenAI from "openai";
+import type { Question, CurrentEventsSubtopic } from "@shared/schema";
+import { CURRENT_EVENTS_SUBTOPICS } from "@shared/schema";
+import { randomUUID } from "crypto";
+
+const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+
+const usedQuestionHashes = new Set<string>();
+const MAX_USED_QUESTIONS = 500;
+
+function hashQuestion(question: string): string {
+  return question.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 50);
+}
+
+function addUsedQuestion(question: string): void {
+  const hash = hashQuestion(question);
+  usedQuestionHashes.add(hash);
+  
+  if (usedQuestionHashes.size > MAX_USED_QUESTIONS) {
+    const hashArray = Array.from(usedQuestionHashes);
+    if (hashArray.length > 0) {
+      usedQuestionHashes.delete(hashArray[0]);
+    }
+  }
+}
+
+function isQuestionUsed(question: string): boolean {
+  return usedQuestionHashes.has(hashQuestion(question));
+}
+
+export function selectRandomSubtopic(): { subtopic: CurrentEventsSubtopic; url: string } {
+  const subtopics = Object.keys(CURRENT_EVENTS_SUBTOPICS) as CurrentEventsSubtopic[];
+  const randomIndex = Math.floor(Math.random() * subtopics.length);
+  const subtopic = subtopics[randomIndex];
+  const url = CURRENT_EVENTS_SUBTOPICS[subtopic];
+  
+  console.log(`[CurrentEvents] Selected subtopic: ${subtopic} -> ${url}`);
+  return { subtopic, url };
+}
+
+interface NewsContent {
+  headlines: string[];
+  summaries: string[];
+  source: string;
+}
+
+async function fetchNewsContent(url: string, subtopic: CurrentEventsSubtopic): Promise<NewsContent> {
+  console.log(`[CurrentEvents] Fetching news from: ${url}`);
+  
+  try {
+    const response = await fetch(url, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
+        'Accept-Language': 'en-US,en;q=0.5',
+        'Cache-Control': 'no-cache',
+      },
+      signal: AbortSignal.timeout(15000),
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+    }
+
+    const html = await response.text();
+    
+    const headlines: string[] = [];
+    const summaries: string[] = [];
+    
+    const h1Matches = html.match(/<h1[^>]*>([^<]+)<\/h1>/gi) || [];
+    const h2Matches = html.match(/<h2[^>]*>([^<]+)<\/h2>/gi) || [];
+    const h3Matches = html.match(/<h3[^>]*>([^<]+)<\/h3>/gi) || [];
+    const linkTextMatches = html.match(/<a[^>]*>([^<]{20,150})<\/a>/gi) || [];
+    
+    const allHeadingMatches = [...h1Matches, ...h2Matches, ...h3Matches];
+    
+    for (const match of allHeadingMatches) {
+      const text = match.replace(/<[^>]+>/g, '').trim();
+      if (text.length > 15 && text.length < 200 && !text.includes('undefined')) {
+        headlines.push(decodeHTMLEntities(text));
+      }
+    }
+    
+    for (const match of linkTextMatches) {
+      const text = match.replace(/<[^>]+>/g, '').trim();
+      if (text.length > 30 && text.length < 150 && 
+          !text.includes('Sign') && !text.includes('Subscribe') && 
+          !text.includes('Cookie') && !text.includes('undefined')) {
+        summaries.push(decodeHTMLEntities(text));
+      }
+    }
+    
+    const articleMatches = html.match(/<article[^>]*>([\s\S]*?)<\/article>/gi) || [];
+    for (const article of articleMatches.slice(0, 10)) {
+      const text = article
+        .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '')
+        .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      
+      if (text.length > 50) {
+        summaries.push(decodeHTMLEntities(text.slice(0, 500)));
+      }
+    }
+    
+    console.log(`[CurrentEvents] Found ${headlines.length} headlines and ${summaries.length} summaries`);
+    
+    return {
+      headlines: Array.from(new Set(headlines)).slice(0, 20),
+      summaries: Array.from(new Set(summaries)).slice(0, 15),
+      source: subtopic,
+    };
+  } catch (error) {
+    console.error(`[CurrentEvents] Error fetching ${url}:`, error);
+    throw error;
+  }
+}
+
+function decodeHTMLEntities(text: string): string {
+  const entities: Record<string, string> = {
+    '&quot;': '"',
+    '&#039;': "'",
+    '&amp;': '&',
+    '&lt;': '<',
+    '&gt;': '>',
+    '&rsquo;': "'",
+    '&lsquo;': "'",
+    '&ldquo;': '"',
+    '&rdquo;': '"',
+    '&hellip;': '...',
+    '&ndash;': '–',
+    '&mdash;': '—',
+    '&nbsp;': ' ',
+  };
+  
+  let decoded = text;
+  for (const [entity, char] of Object.entries(entities)) {
+    decoded = decoded.replace(new RegExp(entity, 'g'), char);
+  }
+  
+  decoded = decoded.replace(/&#(\d+);/g, (_, num) => String.fromCharCode(parseInt(num)));
+  decoded = decoded.replace(/&#x([0-9A-Fa-f]+);/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+  
+  return decoded;
+}
+
+export async function generateCurrentEventsQuestions(
+  subtopic: CurrentEventsSubtopic,
+  url: string
+): Promise<Question[]> {
+  console.log(`[CurrentEvents] Generating questions for ${subtopic}...`);
+  
+  const newsContent = await fetchNewsContent(url, subtopic);
+  
+  if (newsContent.headlines.length < 3 && newsContent.summaries.length < 3) {
+    console.warn(`[CurrentEvents] Limited content found, using fallback approach`);
+  }
+  
+  const contentForAI = `
+SOURCE: ${subtopic}
+DATE: ${new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+
+HEADLINES:
+${newsContent.headlines.map((h, i) => `${i + 1}. ${h}`).join('\n')}
+
+ARTICLE CONTENT:
+${newsContent.summaries.join('\n\n')}
+  `.trim();
+  
+  const randomSeed = Date.now().toString(36) + Math.random().toString(36).substring(2, 8);
+  
+  const categoryContext = {
+    "Current News": "world news, politics, breaking stories, major events",
+    "Current Sports": "sports scores, games, athletes, teams, tournaments",
+    "Current Entertainment": "celebrities, movies, TV shows, music, entertainment news",
+  }[subtopic];
+  
+  const prompt = `You are a current events trivia expert. Based on the following ${subtopic.toLowerCase()} content, create exactly 5 UNIQUE, ACCURATE trivia questions.
+
+CRITICAL REQUIREMENTS:
+1. Questions MUST be about RECENT events (today or this week)
+2. Answers MUST be factually accurate based on the content provided
+3. Each answer should be 1-3 words maximum (names, numbers, teams, etc.)
+4. Questions should cover ${categoryContext}
+5. DO NOT make up facts - only use information from the provided content
+6. Each question must be clearly answerable from the content
+
+Session ID: ${randomSeed}
+
+${contentForAI}
+
+Generate 5 trivia questions. Each should:
+- Be specific about a recent event mentioned in the content
+- Have a definitively correct short answer (1-3 words)
+- Be interesting and engaging for quiz players
+- Not repeat topics between questions
+
+Return ONLY a valid JSON array with exactly 5 objects:
+[
+  {
+    "question": "Which team won [specific game/event]?",
+    "correctAnswer": "TeamName",
+    "fullAnswer": "The TeamName won the championship",
+    "explanation": "Brief interesting fact about this event"
+  }
+]
+
+Important: Return ONLY the JSON array, no other text.`;
+
+  try {
+    const response = await openai.chat.completions.create({
+      model: "gpt-4o",
+      messages: [{ role: "user", content: prompt }],
+      temperature: 0.7,
+      max_tokens: 2000,
+    });
+
+    const responseText = response.choices[0]?.message?.content || "";
+    
+    const jsonMatch = responseText.match(/\[[\s\S]*\]/);
+    if (!jsonMatch) {
+      throw new Error("No JSON array found in response");
+    }
+    
+    const parsed = JSON.parse(jsonMatch[0]);
+    
+    if (!Array.isArray(parsed) || parsed.length < 5) {
+      throw new Error(`Invalid response format - expected array of 5 questions, got ${parsed.length}`);
+    }
+
+    const questions: Question[] = [];
+    
+    for (const q of parsed) {
+      if (!isQuestionUsed(q.question)) {
+        addUsedQuestion(q.question);
+        questions.push({
+          id: randomUUID(),
+          question: q.question,
+          correctAnswer: q.correctAnswer,
+          fullAnswer: q.fullAnswer || q.correctAnswer,
+          explanation: q.explanation,
+        });
+      }
+    }
+    
+    if (questions.length < 5) {
+      console.warn(`[CurrentEvents] Only ${questions.length} unique questions generated`);
+    }
+
+    console.log(`[CurrentEvents] Generated ${questions.length} questions for ${subtopic}`);
+    return questions;
+  } catch (error) {
+    console.error("[CurrentEvents] Error generating questions:", error);
+    throw new Error(`Failed to generate current events questions: ${error instanceof Error ? error.message : 'Unknown error'}`);
+  }
+}
+
+export async function fetchCurrentEventsQuestions(): Promise<{
+  questions: Question[];
+  subtopic: CurrentEventsSubtopic;
+}> {
+  const { subtopic, url } = selectRandomSubtopic();
+  const questions = await generateCurrentEventsQuestions(subtopic, url);
+  
+  return { questions, subtopic };
+}
+
+export function clearUsedQuestions(): void {
+  usedQuestionHashes.clear();
+  console.log("[CurrentEvents] Cleared used questions cache");
+}

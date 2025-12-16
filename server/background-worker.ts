@@ -1,11 +1,12 @@
 import { QuestionPacketStore } from "./question-cache";
-import { fetchTriviaQuestions } from "./trivia-api";
+import { fetchTriviaQuestions, isCurrentEventsTopic } from "./trivia-api";
+import { fetchCurrentEventsQuestions } from "./current-events-service";
 import { generateFallbackQuestions } from "./ai";
 import type { Question } from "@shared/schema";
 import { v4 as uuidv4 } from "uuid";
 
 const TOPICS = [
-  "Current News",
+  "Current Events",
   "Sports",
   "Entertainment",
   "Lifestyle",
@@ -73,25 +74,70 @@ export class BackgroundWorker {
     this.generationInProgress.add(key);
 
     try {
-      console.log(`[BackgroundWorker] Fetching verified trivia questions for topics: ${topics.join(", ")}`);
+      // Check if Current Events is in the topics - handle with agentic scraping
+      const hasCurrentEvents = topics.some(t => isCurrentEventsTopic(t));
+      const otherTopics = topics.filter(t => !isCurrentEventsTopic(t));
       
-      // Fetch verified questions from Open Trivia Database
-      const questionData = await fetchTriviaQuestions(topics, 5);
+      let questions: Question[] = [];
       
-      // Convert to Question format with IDs
-      const questions: Question[] = questionData.map(q => ({
-        id: uuidv4(),
-        question: q.question,
-        correctAnswer: q.correctAnswer,
-        fullAnswer: q.fullAnswer,
-      }));
+      if (hasCurrentEvents) {
+        console.log(`[BackgroundWorker] Fetching Current Events via agentic scraping...`);
+        
+        try {
+          // Fetch current events questions (1 question from random subtopic)
+          const { questions: ceQuestions, subtopic } = await fetchCurrentEventsQuestions();
+          console.log(`[BackgroundWorker] Got ${ceQuestions.length} questions from ${subtopic}`);
+          
+          // Take 1 question from current events
+          if (ceQuestions.length > 0) {
+            questions.push(ceQuestions[0]);
+          }
+        } catch (error) {
+          console.error("[BackgroundWorker] Current Events scraping failed:", error);
+        }
+      }
       
-      // Store in cache as "ai" source (to maintain compatibility with existing code)
-      this.questionCache.store(topics, questions, "ai");
+      // Fetch remaining questions from OpenTriviaDB for other topics
+      if (otherTopics.length > 0) {
+        const neededCount = 5 - questions.length;
+        console.log(`[BackgroundWorker] Fetching ${neededCount} questions from OpenTriviaDB for: ${otherTopics.join(", ")}`);
+        
+        const triviaData = await fetchTriviaQuestions(otherTopics, neededCount);
+        
+        const triviaQuestions: Question[] = triviaData.map(q => ({
+          id: uuidv4(),
+          question: q.question,
+          correctAnswer: q.correctAnswer,
+          fullAnswer: q.fullAnswer,
+        }));
+        
+        questions.push(...triviaQuestions);
+      }
       
-      console.log(`[BackgroundWorker] Successfully cached verified questions for: ${topics.join(", ")}`);
+      // If we still don't have 5 questions, use fallback
+      if (questions.length < 5) {
+        console.log(`[BackgroundWorker] Only have ${questions.length} questions, fetching more from OpenTriviaDB...`);
+        const neededCount = 5 - questions.length;
+        const fallbackTopics = otherTopics.length > 0 ? otherTopics : ["History", "Geography"];
+        
+        try {
+          const moreData = await fetchTriviaQuestions(fallbackTopics, neededCount);
+          questions.push(...moreData.map(q => ({
+            id: uuidv4(),
+            question: q.question,
+            correctAnswer: q.correctAnswer,
+            fullAnswer: q.fullAnswer,
+          })));
+        } catch (e) {
+          console.error("[BackgroundWorker] Fallback fetch failed:", e);
+        }
+      }
+      
+      // Store in cache
+      this.questionCache.store(topics, questions.slice(0, 5), "ai");
+      console.log(`[BackgroundWorker] Successfully cached ${questions.length} questions for: ${topics.join(", ")}`);
     } catch (error) {
-      console.error(`[BackgroundWorker] Failed to fetch trivia questions for ${topics.join(", ")}:`, error);
+      console.error(`[BackgroundWorker] Failed to fetch questions for ${topics.join(", ")}:`, error);
       
       // Store fallback instead
       const questionData = generateFallbackQuestions(topics);

@@ -59,7 +59,7 @@ export async function searchNewsForTopics(topics: string[]): Promise<NewsSearchR
 
 // Question bank organized by topic
 const QUESTION_BANK: Record<string, Array<{ question: string; correctAnswer: string }>> = {
-  "Current News": [
+  "Current Events": [
     { question: "Which social media platform recently changed its name to X?", correctAnswer: "Twitter" },
     { question: "What technology is behind ChatGPT?", correctAnswer: "AI" },
     { question: "Which country hosted the 2024 Olympics?", correctAnswer: "France" },
