@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ interface QuizProps {
   currentPlayerId: string;
   quizStartTime: number;
   onSubmitAnswer: (questionId: string, answer: string) => void;
+  onTypingChange?: (questionId: string, isTyping: boolean) => void;
   answeredQuestions: Set<string>;
   answerResults: Map<string, { correct: boolean; partial: boolean }>;
   aiExplanations: Map<string, { explanation: string; correctAnswer: string }>;
@@ -23,12 +24,15 @@ export function Quiz({
   currentPlayerId,
   quizStartTime,
   onSubmitAnswer,
+  onTypingChange,
   answeredQuestions,
   answerResults,
   aiExplanations,
 }: QuizProps) {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [timeLeft, setTimeLeft] = useState(90);
+  const typingTimeoutsRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const currentlyTypingRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -40,9 +44,57 @@ export function Quiz({
     return () => clearInterval(interval);
   }, [quizStartTime]);
 
+  // Cleanup typing timeouts on unmount
+  useEffect(() => {
+    return () => {
+      // Clear all pending typing timeouts
+      typingTimeoutsRef.current.forEach((timeout) => {
+        clearTimeout(timeout);
+      });
+      typingTimeoutsRef.current.clear();
+      currentlyTypingRef.current.clear();
+    };
+  }, []);
+
+  // Handle typing indicator with debounce
+  const handleTypingStart = useCallback((questionId: string) => {
+    if (!onTypingChange) return;
+    
+    // Clear any existing timeout for this question
+    const existingTimeout = typingTimeoutsRef.current.get(questionId);
+    if (existingTimeout) {
+      clearTimeout(existingTimeout);
+    }
+    
+    // Send typing started if not already typing
+    if (!currentlyTypingRef.current.has(questionId)) {
+      currentlyTypingRef.current.add(questionId);
+      onTypingChange(questionId, true);
+    }
+    
+    // Set timeout to stop typing after 2 seconds of inactivity
+    const timeout = setTimeout(() => {
+      currentlyTypingRef.current.delete(questionId);
+      onTypingChange(questionId, false);
+      typingTimeoutsRef.current.delete(questionId);
+    }, 2000);
+    
+    typingTimeoutsRef.current.set(questionId, timeout);
+  }, [onTypingChange]);
+
   const handleSubmit = (questionId: string) => {
     const answer = answers[questionId]?.trim();
     if (answer && !answeredQuestions.has(questionId)) {
+      // Clear typing indicator immediately on submit
+      if (onTypingChange && currentlyTypingRef.current.has(questionId)) {
+        currentlyTypingRef.current.delete(questionId);
+        onTypingChange(questionId, false);
+        const timeout = typingTimeoutsRef.current.get(questionId);
+        if (timeout) {
+          clearTimeout(timeout);
+          typingTimeoutsRef.current.delete(questionId);
+        }
+      }
       onSubmitAnswer(questionId, answer);
     }
   };
@@ -143,9 +195,10 @@ export function Quiz({
                         type="text"
                         placeholder="Your answer..."
                         value={answers[question.id] || ""}
-                        onChange={(e) =>
-                          setAnswers({ ...answers, [question.id]: e.target.value })
-                        }
+                        onChange={(e) => {
+                          setAnswers({ ...answers, [question.id]: e.target.value });
+                          handleTypingStart(question.id);
+                        }}
                         onKeyDown={(e) => {
                           if (e.key === "Enter") {
                             handleSubmit(question.id);

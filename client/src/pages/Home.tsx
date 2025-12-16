@@ -194,6 +194,17 @@ export default function Home() {
     }
   };
 
+  const handleTypingChange = (questionId: string, isTyping: boolean) => {
+    if (currentPlayerId) {
+      sendMessage({
+        type: "player_typing",
+        playerId: currentPlayerId,
+        questionId,
+        isTyping,
+      });
+    }
+  };
+
   const handlePlayAgain = () => {
     sendMessage({ type: "play_again" });
     setAnsweredQuestions(new Set());
@@ -231,6 +242,7 @@ export default function Home() {
             currentPlayerId={currentPlayerId}
             quizStartTime={gameState.quizStartTime}
             onSubmitAnswer={handleSubmitAnswer}
+            onTypingChange={handleTypingChange}
             answeredQuestions={answeredQuestions}
             answerResults={answerResults}
             aiExplanations={aiExplanations}
