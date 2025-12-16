@@ -30,6 +30,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   console.log("[QuizMe] Background worker started for news-based question generation");
 
+  // Screen scrape question cache for instant game start
+  let scrapeCache: { url: string; companyName: string; questionCount: number; questions: Question[]; generatedAt: number } | null = null;
+  
+  // Normalize company name for consistent comparison
+  const normalizeCompanyName = (name?: string): string => (name || "").trim().toLowerCase();
+  
+  // Pre-generate screen scrape questions in background
+  const preCacheScrapeQuestions = async (url: string, companyName?: string) => {
+    try {
+      const count = gameManager.getQuestionCount();
+      console.log(`[QuizMe] Pre-caching ${count} questions from: ${url}`);
+      const questions = await scrapeAndGenerateQuestions(url, companyName, count);
+      scrapeCache = { url, companyName: normalizeCompanyName(companyName), questionCount: count, questions, generatedAt: Date.now() };
+      console.log(`[QuizMe] Pre-cached ${questions.length} questions successfully`);
+    } catch (error) {
+      console.error("[QuizMe] Pre-cache failed:", error);
+    }
+  };
+
   // Admin Settings REST API endpoints
   app.get("/api/admin/settings", (req, res) => {
     res.json(gameManager.getAdminSettings());
@@ -58,6 +77,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const updatedSettings = gameManager.updateAdminSettings(data);
+      
+      // Pre-cache screen scrape questions when settings are saved
+      // Always regenerate on save to ensure fresh questions reflect all settings
+      if (updatedSettings.gameMode === "screen_scrape" && updatedSettings.scrapeUrl) {
+        preCacheScrapeQuestions(updatedSettings.scrapeUrl, updatedSettings.scrapeCompanyName);
+      }
       
       // Broadcast to all connected clients
       const message: WSServerMessage = {
@@ -154,23 +179,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let questions: Question[] = [];
       
       if (gameMode === "screen_scrape") {
-        // Screen Scrape Mode: Generate questions from website content
+        // Screen Scrape Mode: Use pre-cached questions or generate if needed
         const scrapeConfig = gameManager.getScrapeConfig();
         
         if (!scrapeConfig.url) {
           throw new Error("No website URL configured for Screen Scrape mode. Admin must set a URL.");
         }
         
-        const questionCount = gameManager.getQuestionCount();
-        console.log(`[QuizMe] Screen Scrape Mode - Generating ${questionCount} questions from: ${scrapeConfig.url}`);
+        selectedTopics = [scrapeConfig.companyName || "Company Quiz"];
         
-        try {
-          questions = await scrapeAndGenerateQuestions(scrapeConfig.url, scrapeConfig.companyName, questionCount);
-          selectedTopics = [scrapeConfig.companyName || "Company Quiz"];
-          console.log(`[QuizMe] Generated ${questions.length} questions from scraped content`);
-        } catch (scrapeError) {
-          console.error("[QuizMe] Screen scrape failed:", scrapeError);
-          throw new Error(`Failed to generate questions from website: ${scrapeError instanceof Error ? scrapeError.message : 'Unknown error'}`);
+        // Use cached questions if available, settings match, and recent (within 10 minutes)
+        const questionCount = gameManager.getQuestionCount();
+        const cacheValid = scrapeCache && 
+                          scrapeCache.url === scrapeConfig.url && 
+                          scrapeCache.companyName === normalizeCompanyName(scrapeConfig.companyName) &&
+                          scrapeCache.questionCount === questionCount &&
+                          (Date.now() - scrapeCache.generatedAt) < 10 * 60 * 1000;
+        
+        if (cacheValid && scrapeCache) {
+          questions = scrapeCache.questions;
+          console.log(`[QuizMe] Using pre-cached ${questions.length} questions (instant start)`);
+        } else {
+          // Fallback: generate on-demand if cache missed
+          console.log(`[QuizMe] Cache miss - generating ${questionCount} questions from: ${scrapeConfig.url}`);
+          try {
+            questions = await scrapeAndGenerateQuestions(scrapeConfig.url, scrapeConfig.companyName, questionCount);
+            scrapeCache = { url: scrapeConfig.url, companyName: normalizeCompanyName(scrapeConfig.companyName), questionCount, questions, generatedAt: Date.now() };
+          } catch (scrapeError) {
+            console.error("[QuizMe] Screen scrape failed:", scrapeError);
+            throw new Error(`Failed to generate questions from website: ${scrapeError instanceof Error ? scrapeError.message : 'Unknown error'}`);
+          }
         }
       } else {
         // General Knowledge Mode: Use cached trivia questions
@@ -397,12 +435,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 throw new Error("Question not found");
               }
 
-              // AI-powered answer evaluation (Option 4: Natural language matching)
+              // AI-powered answer evaluation (optimized: instant for MC, AI for text)
+              const isMultipleChoice = question.type === "multiple_choice";
               const evaluation = await evaluateAnswer(
                 message.answer,
                 question.correctAnswer,
                 question.fullAnswer || "",
-                question.question
+                question.question,
+                isMultipleChoice
               );
 
               // Submit answer to game manager with AI evaluation
@@ -471,6 +511,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           case "play_again": {
             // Reset game but keep players
             gameManager.resetForNewRound();
+            
+            // Invalidate scrape cache to ensure fresh questions for next round
+            scrapeCache = null;
             
             broadcast({
               type: "game_state",

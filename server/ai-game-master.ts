@@ -19,61 +19,86 @@ interface AnswerEvaluation {
 /**
  * Evaluate player answer using AI for flexible natural language matching
  * Examples: "CPU" vs "Central Processing Unit" vs "processor"
+ * Optimized for speed: uses fast string matching for multiple choice, AI only for text answers
  */
 export async function evaluateAnswer(
   playerAnswer: string,
   correctAnswer: string,
   fullAnswer?: string,
-  question?: string
+  question?: string,
+  isMultipleChoice?: boolean
 ): Promise<AnswerEvaluation> {
+  const playerTrimmed = playerAnswer.toLowerCase().trim();
+  const correctTrimmed = correctAnswer.toLowerCase().trim();
+  const fullTrimmed = (fullAnswer || correctAnswer).toLowerCase().trim();
+  
+  // Fast path: exact match (works instantly for multiple choice)
+  if (playerTrimmed === correctTrimmed || playerTrimmed === fullTrimmed) {
+    return {
+      isCorrect: true,
+      partialCredit: false,
+      confidence: 1.0,
+      reasoning: "Exact match",
+    };
+  }
+  
+  // For multiple choice, if not exact match, it's wrong (instant)
+  if (isMultipleChoice) {
+    return {
+      isCorrect: false,
+      partialCredit: false,
+      confidence: 1.0,
+      reasoning: "Multiple choice selection does not match",
+    };
+  }
+  
+  // For text answers, use AI for flexible matching (but with faster model)
   try {
-    const prompt = `You are evaluating a quiz answer. 
-
-Question: ${question || "N/A"}
-Correct answer (single word): ${correctAnswer}
-Full correct answer: ${fullAnswer || correctAnswer}
-Player's answer: ${playerAnswer}
-
-Determine if the player's answer is:
-1. CORRECT - Player's answer matches the correct answer (exact match, synonym, abbreviation, or reasonable variation)
-2. PARTIAL - Player's answer shows some understanding but is incomplete or imprecise
-3. INCORRECT - Player's answer is wrong
-
-Return JSON: { "verdict": "correct" | "partial" | "incorrect", "confidence": 0.0-1.0, "reasoning": "brief explanation" }`;
-
     const response = await openai.chat.completions.create({
-      model: "gpt-4o",
+      model: "gpt-4o-mini",
       messages: [
         {
           role: "system",
-          content: "You are a fair quiz evaluator. Be generous with synonyms and abbreviations. Single-word answers should match the key concept.",
+          content: "You are a fair quiz evaluator. Be generous with synonyms and abbreviations. Return JSON: {\"verdict\":\"correct\"|\"partial\"|\"incorrect\",\"confidence\":0.0-1.0,\"reasoning\":\"brief\"}",
         },
         {
           role: "user",
-          content: prompt,
+          content: `Correct answer: ${correctAnswer}. Full answer: ${fullAnswer || correctAnswer}. Player answer: ${playerAnswer}. Is it correct?`,
         },
       ],
       response_format: { type: "json_object" },
-      max_completion_tokens: 150,
+      max_completion_tokens: 80,
     });
 
     const result = JSON.parse(response.choices[0].message.content || "{}");
     
+    // Validate response has expected fields
+    const verdict = result.verdict;
+    if (!verdict || !["correct", "partial", "incorrect"].includes(verdict)) {
+      // Invalid response - fallback to string match
+      console.warn("[AI Game Master] Invalid AI response, using fallback");
+      return {
+        isCorrect: playerTrimmed === correctTrimmed,
+        partialCredit: false,
+        confidence: 1.0,
+        reasoning: "Fallback - invalid AI response",
+      };
+    }
+    
     return {
-      isCorrect: result.verdict === "correct",
-      partialCredit: result.verdict === "partial",
-      confidence: result.confidence || 0.8,
+      isCorrect: verdict === "correct",
+      partialCredit: verdict === "partial",
+      confidence: result.confidence || 0.9,
       reasoning: result.reasoning || "",
     };
   } catch (error) {
     console.error("[AI Game Master] Error evaluating answer:", error);
     // Fallback to simple case-insensitive match
-    const isMatch = playerAnswer.toLowerCase().trim() === correctAnswer.toLowerCase().trim();
     return {
-      isCorrect: isMatch,
+      isCorrect: playerTrimmed === correctTrimmed,
       partialCredit: false,
       confidence: 1.0,
-      reasoning: isMatch ? "Exact match" : "Does not match",
+      reasoning: "Fallback match",
     };
   }
 }
