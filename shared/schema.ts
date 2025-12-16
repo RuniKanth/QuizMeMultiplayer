@@ -89,7 +89,27 @@ export type WSClientMessage =
   | { type: "join"; playerName: string }
   | { type: "submit_answer"; playerId: string; questionId: string; answer: string }
   | { type: "start_game" }
-  | { type: "play_again" };
+  | { type: "play_again" }
+  | { type: "player_typing"; playerId: string; questionId: string; isTyping: boolean }
+  | { type: "admin_subscribe" }; // Admin console subscribes to live updates
+
+// Player typing status for admin monitor
+export interface PlayerTypingStatus {
+  playerId: string;
+  playerName: string;
+  questionId: string;
+  isTyping: boolean;
+}
+
+// Player answer for admin monitor
+export interface PlayerAnswerUpdate {
+  playerId: string;
+  playerName: string;
+  questionId: string;
+  answer: string;
+  isCorrect: boolean;
+  isPartial: boolean;
+}
 
 export type WSServerMessage = 
   | { type: "game_state"; state: GameState }
@@ -102,4 +122,7 @@ export type WSServerMessage =
   | { type: "ai_explanation"; questionId: string; explanation: string; correctAnswer: string }
   | { type: "game_end"; winners: Player[]; questions: Question[] }
   | { type: "post_game_insights"; insights: string }
-  | { type: "admin_settings"; settings: AdminSettings };
+  | { type: "admin_settings"; settings: AdminSettings }
+  | { type: "player_typing_update"; playerId: string; playerName: string; questionId: string; isTyping: boolean }
+  | { type: "player_answer_update"; playerId: string; playerName: string; questionId: string; answer: string; isCorrect: boolean; isPartial: boolean }
+  | { type: "admin_game_monitor"; questions: Question[]; players: Player[]; phase: GamePhase };
