@@ -12,6 +12,12 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes (December 16, 2025)
 
+### Configurable Question Count Feature
+- **Admin Console UI**: Added "Number of Questions" input (5-15) in Player Settings card
+- **75% Multiple Choice Ratio**: Questions split as 75% multiple choice, 25% text-based
+- **Persistence**: Question count saves and syncs with all connected players via WebSocket
+- **Default**: 5 questions per game
+
 ### Current Events Agentic Feature
 - **Renamed "Current News" to "Current Events"** - Parent category with intelligent subtopics
 - **Agentic Subtopics** - Automatically scrapes news from:
