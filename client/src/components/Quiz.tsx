@@ -9,6 +9,7 @@ import type { Player, Question } from "@shared/schema";
 interface QuizQuestion {
   id: string;
   question: string;
+  correctAnswer?: string;
   fullAnswer?: string;
   explanation?: string;
   type?: "multiple_choice" | "text";
@@ -204,13 +205,16 @@ export function Quiz({
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                           {question.choices.map((choice, choiceIndex) => {
                             const isSelected = answers[question.id] === choice;
-                            const choiceSubmitted = isAnswered && isSelected;
+                            const explanation = aiExplanations.get(question.id);
+                            const correctAnswer = question.correctAnswer || explanation?.correctAnswer;
+                            const isCorrectChoice = isAnswered && correctAnswer && choice.toLowerCase().trim() === correctAnswer.toLowerCase().trim();
+                            const isWrongSelection = isAnswered && isSelected && !isCorrectChoice;
                             
                             return (
                               <Button
                                 key={choiceIndex}
                                 data-testid={`button-choice-${index}-${choiceIndex}`}
-                                variant={isSelected ? "default" : "outline"}
+                                variant={isSelected && !isAnswered ? "default" : "outline"}
                                 onClick={() => {
                                   if (!isAnswered && timeLeft > 0) {
                                     setAnswers({ ...answers, [question.id]: choice });
@@ -218,15 +222,16 @@ export function Quiz({
                                 }}
                                 disabled={isAnswered || timeLeft === 0}
                                 className={`h-auto min-h-12 py-3 px-4 text-left justify-start whitespace-normal ${
-                                  choiceSubmitted
-                                    ? isCorrect
-                                      ? "bg-green-500 hover:bg-green-500 border-green-500"
-                                      : "bg-red-500 hover:bg-red-500 border-red-500"
+                                  isCorrectChoice
+                                    ? "bg-green-500 hover:bg-green-500 border-green-500 text-white"
+                                    : isWrongSelection
+                                    ? "bg-red-500 hover:bg-red-500 border-red-500 text-white"
                                     : ""
                                 }`}
                               >
                                 <span className="font-medium mr-2">{String.fromCharCode(65 + choiceIndex)}.</span>
                                 {choice}
+                                {isCorrectChoice && <Check className="w-4 h-4 ml-auto" />}
                               </Button>
                             );
                           })}

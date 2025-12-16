@@ -415,7 +415,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 }
               );
 
-              // Broadcast answer result with partial credit and points awarded
+              // Broadcast answer result with partial credit, points awarded, and correct answer for immediate highlighting
               broadcast({
                 type: "answer_result",
                 playerId: message.playerId,
@@ -423,6 +423,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 correct: result.correct,
                 newScore: result.newScore,
                 partialCredit: result.partial,
+                correctAnswer: question.fullAnswer || question.correctAnswer,
               });
 
               // Send detailed answer update to admin monitors

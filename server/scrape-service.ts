@@ -387,33 +387,40 @@ Important: Return ONLY the JSON array, no other text.`;
       throw new Error("Invalid response format - expected array of 5 questions");
     }
 
-    const questions: Question[] = parsed.map((q: any, index: number) => {
-      // First 3 questions (indices 0,1,2) are multiple choice, last 2 are text
-      const isMultipleChoice = index < 3;
+    // Generate all questions with choices first
+    const rawQuestions: Question[] = parsed.map((q: any) => {
       const wrongAnswers = q.wrongAnswers || [];
+      const allChoices = wrongAnswers.length >= 3 
+        ? shuffleArray([q.correctAnswer, ...wrongAnswers.slice(0, 3)])
+        : undefined;
       
-      if (isMultipleChoice && wrongAnswers.length >= 3) {
-        const allChoices = shuffleArray([q.correctAnswer, ...wrongAnswers.slice(0, 3)]);
-        return {
-          id: randomUUID(),
-          question: q.question,
-          correctAnswer: q.correctAnswer,
-          fullAnswer: q.fullAnswer || q.correctAnswer,
-          type: "multiple_choice" as QuestionType,
-          choices: allChoices,
-        };
+      return {
+        id: randomUUID(),
+        question: q.question,
+        correctAnswer: q.correctAnswer,
+        fullAnswer: q.fullAnswer || q.correctAnswer,
+        type: "text" as QuestionType,
+        choices: allChoices,
+      };
+    });
+
+    // Final pass: Guarantee exactly 3 multiple choice and 2 text
+    let mcCount = 0;
+    const questions: Question[] = rawQuestions.map((q) => {
+      if (mcCount < 3 && q.choices && q.choices.length >= 4) {
+        mcCount++;
+        return { ...q, type: "multiple_choice" as QuestionType };
       } else {
-        return {
-          id: randomUUID(),
-          question: q.question,
-          correctAnswer: q.correctAnswer,
-          fullAnswer: q.fullAnswer || q.correctAnswer,
-          type: "text" as QuestionType,
-        };
+        const { choices, ...rest } = q;
+        return { ...rest, type: "text" as QuestionType };
       }
     });
 
-    console.log(`[ScrapeService] Generated ${questions.length} questions from multi-page content`);
+    if (mcCount < 3) {
+      console.warn(`[ScrapeService] WARNING: Only ${mcCount} multiple choice questions available (target: 3). Some questions lacked valid wrong answers.`);
+    }
+
+    console.log(`[ScrapeService] Generated ${questions.length} questions from multi-page content (${mcCount} MC, ${questions.length - mcCount} text)`);
     return questions;
   } catch (error) {
     console.error("[ScrapeService] Error generating questions:", error);
@@ -488,33 +495,40 @@ Important: Return ONLY the JSON array, no other text.`;
       throw new Error("Invalid response format - expected array of 5 questions");
     }
 
-    const questions: Question[] = parsed.map((q: any, index: number) => {
-      // First 3 questions are multiple choice, last 2 are text
-      const isMultipleChoice = index < 3;
+    // Generate all questions with choices first
+    const rawQuestions: Question[] = parsed.map((q: any) => {
       const wrongAnswers = q.wrongAnswers || [];
+      const allChoices = wrongAnswers.length >= 3 
+        ? shuffleArray([q.correctAnswer, ...wrongAnswers.slice(0, 3)])
+        : undefined;
       
-      if (isMultipleChoice && wrongAnswers.length >= 3) {
-        const allChoices = shuffleArray([q.correctAnswer, ...wrongAnswers.slice(0, 3)]);
-        return {
-          id: randomUUID(),
-          question: q.question,
-          correctAnswer: q.correctAnswer,
-          fullAnswer: q.fullAnswer || q.correctAnswer,
-          type: "multiple_choice" as QuestionType,
-          choices: allChoices,
-        };
+      return {
+        id: randomUUID(),
+        question: q.question,
+        correctAnswer: q.correctAnswer,
+        fullAnswer: q.fullAnswer || q.correctAnswer,
+        type: "text" as QuestionType,
+        choices: allChoices,
+      };
+    });
+
+    // Final pass: Guarantee exactly 3 multiple choice and 2 text
+    let mcCount = 0;
+    const questions: Question[] = rawQuestions.map((q) => {
+      if (mcCount < 3 && q.choices && q.choices.length >= 4) {
+        mcCount++;
+        return { ...q, type: "multiple_choice" as QuestionType };
       } else {
-        return {
-          id: randomUUID(),
-          question: q.question,
-          correctAnswer: q.correctAnswer,
-          fullAnswer: q.fullAnswer || q.correctAnswer,
-          type: "text" as QuestionType,
-        };
+        const { choices, ...rest } = q;
+        return { ...rest, type: "text" as QuestionType };
       }
     });
 
-    console.log(`[ScrapeService] Generated ${questions.length} questions successfully`);
+    if (mcCount < 3) {
+      console.warn(`[ScrapeService] WARNING: Only ${mcCount} multiple choice questions available (target: 3). Some questions lacked valid wrong answers.`);
+    }
+
+    console.log(`[ScrapeService] Generated ${questions.length} questions successfully (${mcCount} MC, ${questions.length - mcCount} text)`);
     return questions;
   } catch (error) {
     console.error("[ScrapeService] Error generating questions:", error);

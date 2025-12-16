@@ -102,6 +102,18 @@ export default function Home() {
               });
               return newMap;
             });
+            // Store correctAnswer immediately for highlighting (before ai_explanation arrives)
+            if (message.correctAnswer) {
+              setAiExplanations((prev) => {
+                const newMap = new Map(prev);
+                const existing = prev.get(message.questionId);
+                newMap.set(message.questionId, {
+                  explanation: existing?.explanation || "",
+                  correctAnswer: message.correctAnswer!,
+                });
+                return newMap;
+              });
+            }
           }
           
           // Update scores for all players

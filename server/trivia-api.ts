@@ -214,8 +214,25 @@ export async function fetchTriviaQuestions(
       }
     }
     
-    console.log(`[OpenTriviaDB] Successfully fetched ${questions.length} verified questions`);
-    return questions.slice(0, count);
+    // Final pass: Guarantee exactly 3 multiple choice and 2 text questions
+    const finalQuestions = questions.slice(0, count);
+    let mcCount = 0;
+    for (let i = 0; i < finalQuestions.length; i++) {
+      if (mcCount < 3 && finalQuestions[i].choices && finalQuestions[i].choices!.length >= 4) {
+        finalQuestions[i].type = "multiple_choice";
+        mcCount++;
+      } else {
+        finalQuestions[i].type = "text";
+        delete finalQuestions[i].choices;
+      }
+    }
+    
+    if (mcCount < 3) {
+      console.warn(`[OpenTriviaDB] WARNING: Only ${mcCount} multiple choice questions available (target: 3). Some questions lacked valid choices.`);
+    }
+    
+    console.log(`[OpenTriviaDB] Successfully fetched ${finalQuestions.length} verified questions (${mcCount} MC, ${finalQuestions.length - mcCount} text)`);
+    return finalQuestions;
   } catch (error) {
     console.error('[OpenTriviaDB] Error fetching questions:', error);
     throw error;

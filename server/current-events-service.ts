@@ -241,47 +241,49 @@ Important: Return ONLY the JSON array, no other text.`;
       throw new Error(`Invalid response format - expected array of 5 questions, got ${parsed.length}`);
     }
 
-    const questions: Question[] = [];
-    let questionIndex = 0;
-    
+    // Generate all questions with choices first (filter out used ones)
+    const rawQuestions: Question[] = [];
     for (const q of parsed) {
       if (!isQuestionUsed(q.question)) {
         addUsedQuestion(q.question);
-        
-        // First 3 questions are multiple choice, last 2 are text
-        const isMultipleChoice = questionIndex < 3;
         const wrongAnswers = q.wrongAnswers || [];
+        const allChoices = wrongAnswers.length >= 3 
+          ? shuffleArray([q.correctAnswer, ...wrongAnswers.slice(0, 3)])
+          : undefined;
         
-        if (isMultipleChoice && wrongAnswers.length >= 3) {
-          const allChoices = shuffleArray([q.correctAnswer, ...wrongAnswers.slice(0, 3)]);
-          questions.push({
-            id: randomUUID(),
-            question: q.question,
-            correctAnswer: q.correctAnswer,
-            fullAnswer: q.fullAnswer || q.correctAnswer,
-            explanation: q.explanation,
-            type: "multiple_choice" as QuestionType,
-            choices: allChoices,
-          });
-        } else {
-          questions.push({
-            id: randomUUID(),
-            question: q.question,
-            correctAnswer: q.correctAnswer,
-            fullAnswer: q.fullAnswer || q.correctAnswer,
-            explanation: q.explanation,
-            type: "text" as QuestionType,
-          });
-        }
-        questionIndex++;
+        rawQuestions.push({
+          id: randomUUID(),
+          question: q.question,
+          correctAnswer: q.correctAnswer,
+          fullAnswer: q.fullAnswer || q.correctAnswer,
+          explanation: q.explanation,
+          type: "text" as QuestionType,
+          choices: allChoices,
+        });
       }
     }
     
-    if (questions.length < 5) {
-      console.warn(`[CurrentEvents] Only ${questions.length} unique questions generated`);
+    if (rawQuestions.length < 5) {
+      console.warn(`[CurrentEvents] Only ${rawQuestions.length} unique questions generated`);
     }
 
-    console.log(`[CurrentEvents] Generated ${questions.length} questions for ${subtopic}`);
+    // Final pass: Guarantee exactly 3 multiple choice and 2 text
+    let mcCount = 0;
+    const questions: Question[] = rawQuestions.map((q) => {
+      if (mcCount < 3 && q.choices && q.choices.length >= 4) {
+        mcCount++;
+        return { ...q, type: "multiple_choice" as QuestionType };
+      } else {
+        const { choices, ...rest } = q;
+        return { ...rest, type: "text" as QuestionType };
+      }
+    });
+
+    if (mcCount < 3) {
+      console.warn(`[CurrentEvents] WARNING: Only ${mcCount} multiple choice questions available (target: 3). Some questions lacked valid wrong answers.`);
+    }
+
+    console.log(`[CurrentEvents] Generated ${questions.length} questions for ${subtopic} (${mcCount} MC, ${questions.length - mcCount} text)`);
     return questions;
   } catch (error) {
     console.error("[CurrentEvents] Error generating questions:", error);

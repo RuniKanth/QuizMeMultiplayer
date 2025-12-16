@@ -132,7 +132,7 @@ export type WSServerMessage =
   | { type: "topics_selected"; topics: string[] }
   | { type: "countdown_start"; startTime: number }
   | { type: "quiz_start"; questions: Omit<Question, "correctAnswer">[]; startTime: number }
-  | { type: "answer_result"; playerId: string; questionId: string; correct: boolean; newScore: number; partialCredit?: boolean }
+  | { type: "answer_result"; playerId: string; questionId: string; correct: boolean; newScore: number; partialCredit?: boolean; correctAnswer?: string }
   | { type: "ai_explanation"; questionId: string; explanation: string; correctAnswer: string }
   | { type: "game_end"; winners: Player[]; questions: Question[] }
   | { type: "post_game_insights"; insights: string }
