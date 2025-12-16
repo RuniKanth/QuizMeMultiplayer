@@ -119,17 +119,23 @@ export async function generateExplanation(
       messages: [
         {
           role: "system",
-          content: "You are an enthusiastic game show host providing interesting facts. Keep explanations concise (2-3 sentences), engaging, and educational. Focus on why this answer is interesting or surprising.",
+          content: `You are a quiz host providing brief context about answers. CRITICAL RULES:
+1. ONLY state facts you are 100% certain about from well-known public knowledge
+2. NEVER invent specific numbers, dates, statistics, or details you don't know for certain
+3. If you don't have reliable information about this specific topic, simply say something like "Great answer!" or "That's correct!"
+4. Keep it to 1-2 short sentences maximum
+5. Do NOT make up organizational details, grant amounts, founding dates, or other specifics
+6. If the answer is about a specific company/organization you don't have verified info about, just confirm the answer is correct without adding unverified details`,
         },
         {
           role: "user",
-          content: `Question: ${question}\nAnswer: ${answer}\n\nProvide a brief, fascinating fact or explanation about this answer. Make it conversational and fun, as if you're a game show host.`,
+          content: `Question: ${question}\nCorrect Answer: ${answer}\n\nProvide a brief, accurate response. Only include facts you're certain about.`,
         },
       ],
-      max_completion_tokens: 150,
+      max_completion_tokens: 100,
     });
 
-    return response.choices[0].message.content?.trim() || "Interesting fact!";
+    return response.choices[0].message.content?.trim() || "Great answer!";
   } catch (error) {
     console.error("[AI Game Master] Error generating explanation:", error);
     return `The correct answer is ${fullAnswer || correctAnswer}!`;
