@@ -225,4 +225,34 @@ export class GameManager {
     };
     this.questionAnswers.clear();
   }
+
+  // Remove a player by ID and return the remaining player count
+  removePlayer(playerId: string): number {
+    this.state.players = this.state.players.filter(p => p.id !== playerId);
+    return this.state.players.length;
+  }
+
+  // Reset game to lobby state (keeps admin settings, clears players/questions)
+  resetToLobby(): void {
+    this.state = {
+      phase: "lobby",
+      players: this.state.players, // Keep remaining players
+      selectedTopics: [],
+      questions: [],
+      quizStartTime: null,
+      countdownStartTime: null,
+      adminSettings: this.adminSettings,
+    };
+    this.questionAnswers.clear();
+  }
+
+  // Get current phase
+  getPhase(): string {
+    return this.state.phase;
+  }
+
+  // Get player count
+  getPlayerCount(): number {
+    return this.state.players.length;
+  }
 }

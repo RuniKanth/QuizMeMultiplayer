@@ -484,32 +484,53 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // If a player disconnected, handle it
       if (disconnectedPlayerId) {
-        const state = gameManager.getState();
+        const currentPhase = gameManager.getPhase();
+        const minPlayers = gameManager.getAdminSettings().minPlayers;
         
-        // Remove player from game
-        const players = state.players.filter(p => p.id !== disconnectedPlayerId);
+        // Remove player and get remaining count
+        const remainingPlayers = gameManager.removePlayer(disconnectedPlayerId);
+        console.log(`[GameManager] Player ${disconnectedPlayerId} disconnected. ${remainingPlayers} players remaining. Phase: ${currentPhase}`);
         
-        // Update game state (this is a bit hacky, but works for now)
-        if (state.phase === "lobby" || state.phase === "topic_reveal") {
-          // Just remove the player
-          gameManager.getState().players = players;
+        // If all players left, reset completely (but keep admin settings)
+        if (remainingPlayers === 0) {
+          // Cancel any active quiz timer
+          if (quizTimer) {
+            clearTimeout(quizTimer);
+            quizTimer = null;
+          }
+          
+          // Full reset - clears players but keeps admin settings
+          gameManager.reset();
+          console.log("[GameManager] All players left. Game reset to lobby.");
           
           broadcast({
             type: "game_state",
             state: gameManager.getState(),
           });
-        } else if (state.phase === "quiz" || state.phase === "results") {
-          // If all players disconnected, cancel the quiz timer
-          if (players.length === 0 && quizTimer) {
+        }
+        // If game was in progress and now below min players, reset to lobby
+        else if (currentPhase !== "lobby" && remainingPlayers < minPlayers) {
+          // Cancel any active quiz timer
+          if (quizTimer) {
             clearTimeout(quizTimer);
             quizTimer = null;
-            gameManager.reset();
-            
-            broadcast({
-              type: "game_state",
-              state: gameManager.getState(),
-            });
           }
+          
+          // Reset to lobby but keep remaining players
+          gameManager.resetToLobby();
+          console.log(`[GameManager] Not enough players (${remainingPlayers}/${minPlayers}). Reset to lobby.`);
+          
+          broadcast({
+            type: "game_state",
+            state: gameManager.getState(),
+          });
+        }
+        // Otherwise just broadcast updated state
+        else {
+          broadcast({
+            type: "game_state",
+            state: gameManager.getState(),
+          });
         }
       }
     });
