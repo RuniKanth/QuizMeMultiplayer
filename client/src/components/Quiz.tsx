@@ -3,7 +3,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Check, Lock, Clock, Trophy } from "lucide-react";
+import { Check, X, Clock, Trophy } from "lucide-react";
 import type { Player, Question } from "@shared/schema";
 
 interface QuizQuestion {
@@ -253,7 +253,7 @@ export function Quiz({
                             {isCorrect ? (
                               <Check className="w-5 h-5 text-green-500" />
                             ) : (
-                              <Lock className="w-5 h-5 text-muted-foreground" />
+                              <X className="w-5 h-5 text-red-500" />
                             )}
                           </div>
                         )}
@@ -301,7 +301,7 @@ export function Quiz({
                             {isCorrect ? (
                               <Check className="w-5 h-5 text-green-500" />
                             ) : (
-                              <Lock className="w-5 h-5 text-muted-foreground" />
+                              <X className="w-5 h-5 text-red-500" />
                             )}
                           </div>
                         )}
@@ -315,13 +315,13 @@ export function Quiz({
                             ? "text-green-600" 
                             : isPartial 
                             ? "text-yellow-600" 
-                            : "text-muted-foreground"
+                            : "text-red-600"
                         }`}>
                           {isCorrect 
                             ? "Correct! +1 point" 
                             : isPartial
                             ? "Partial Credit! +0.5 points"
-                            : "Submitted"}
+                            : "Incorrect"}
                         </p>
                         
                         {/* AI-generated explanation */}
