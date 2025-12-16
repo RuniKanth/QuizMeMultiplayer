@@ -11,7 +11,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
-import { Settings, Users, Globe, BookOpen, Loader2, RefreshCw, Lock, LogOut, Monitor, CheckCircle2, XCircle, Circle } from "lucide-react";
+import { Settings, Users, Globe, BookOpen, Loader2, RefreshCw, Lock, LogOut, Monitor, CheckCircle2, XCircle, Circle, Trophy, Medal, Award } from "lucide-react";
 import type { AdminSettings, Question, Player, GamePhase, WSServerMessage } from "@shared/schema";
 import { Badge } from "@/components/ui/badge";
 
@@ -43,12 +43,14 @@ function LiveGameMonitor({
   phase,
   typingStates,
   playerAnswers,
+  winners,
 }: {
   questions: Question[];
   players: Player[];
   phase: GamePhase;
   typingStates: Map<string, { playerId: string; playerName: string; questionId: string }>;
   playerAnswers: Map<string, PlayerAnswerState[]>;
+  winners: Player[];
 }) {
   if (phase === "lobby") {
     return (
@@ -72,21 +74,88 @@ function LiveGameMonitor({
     );
   }
 
+  // Helper function for position icons
+  const getPositionIcon = (index: number) => {
+    switch (index) {
+      case 0:
+        return <Trophy className="w-5 h-5 text-yellow-500" />;
+      case 1:
+        return <Medal className="w-5 h-5 text-gray-400" />;
+      case 2:
+        return <Award className="w-5 h-5 text-orange-600" />;
+      default:
+        return null;
+    }
+  };
+
+  // Sort players by score for the scoreboard
+  const sortedPlayers = [...players].sort((a, b) => b.score - a.score);
+  const topScore = sortedPlayers[0]?.score || 0;
+
   return (
     <Card>
       <CardHeader className="pb-3">
         <CardTitle className="text-lg flex items-center gap-2">
           <Monitor className="h-5 w-5" />
           Live Game Monitor
-          <Badge variant={phase === "quiz" ? "default" : "secondary"} className="ml-2">
-            {phase === "quiz" ? "LIVE" : phase.toUpperCase()}
+          <Badge variant={phase === "quiz" ? "default" : phase === "results" ? "secondary" : "outline"} className="ml-2">
+            {phase === "quiz" ? "LIVE" : phase === "results" ? "FINISHED" : phase.toUpperCase()}
           </Badge>
         </CardTitle>
         <CardDescription>
-          Real-time view of questions and player responses
+          {phase === "results" ? "Game complete - final results" : "Real-time view of questions and player responses"}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
+        {/* Winner Display - shown when phase is results */}
+        {phase === "results" && winners.length > 0 && (
+          <div className="p-6 rounded-lg bg-primary/10 border border-primary/20 text-center mb-4" data-testid="admin-winner-display">
+            <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/20 mb-4">
+              <Trophy className="w-8 h-8 text-primary" />
+            </div>
+            <h2 className="text-2xl font-bold text-foreground mb-2" data-testid="admin-winner-title">
+              {winners.length > 1 ? "TIE!" : "WINNER!"}
+            </h2>
+            <div className="space-y-1">
+              {winners.map((winner, index) => (
+                <p key={winner.id} className="text-xl font-semibold text-primary" data-testid={`admin-winner-name-${index}`}>
+                  {winner.name}
+                </p>
+              ))}
+            </div>
+            <p className="text-muted-foreground mt-2">
+              {topScore} point{topScore !== 1 ? "s" : ""}
+            </p>
+          </div>
+        )}
+
+        {/* Final Scoreboard - shown when phase is results */}
+        {phase === "results" && sortedPlayers.length > 0 && (
+          <div className="p-4 rounded-lg border bg-muted/30 mb-4" data-testid="admin-final-scoreboard">
+            <h3 className="text-lg font-semibold mb-3">Final Scoreboard</h3>
+            <div className="space-y-2">
+              {sortedPlayers.map((player, index) => (
+                <div
+                  key={player.id}
+                  className={`flex items-center justify-between py-2 px-3 rounded ${
+                    winners.some(w => w.id === player.id) ? "bg-primary/10" : ""
+                  }`}
+                  data-testid={`admin-scoreboard-row-${index}`}
+                >
+                  <div className="flex items-center gap-2">
+                    {getPositionIcon(index)}
+                    <span className="font-medium">{player.name}</span>
+                    {winners.some(w => w.id === player.id) && (
+                      <Badge variant="secondary" className="text-xs">Winner</Badge>
+                    )}
+                  </div>
+                  <span className="font-bold tabular-nums">{player.score}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {questions.length === 0 ? (
           <div className="text-center text-muted-foreground py-4">
             Loading questions...
@@ -312,6 +381,7 @@ function AdminConsole({ onLogout }: { onLogout: () => void }) {
   const [typingStates, setTypingStates] = useState<Map<string, { playerId: string; playerName: string; questionId: string }>>(new Map());
   const [playerAnswers, setPlayerAnswers] = useState<Map<string, PlayerAnswerState[]>>(new Map());
   const [wsConnected, setWsConnected] = useState(false);
+  const [gameWinners, setGameWinners] = useState<Player[]>([]);
   
   const { data: settings, isLoading, refetch } = useQuery<AdminSettings>({
     queryKey: ["/api/admin/settings"],
@@ -358,10 +428,11 @@ function AdminConsole({ onLogout }: { onLogout: () => void }) {
             if (message.state.questions.length > 0) {
               setGameQuestions(message.state.questions);
             }
-            // Reset typing and answers on new game
+            // Reset typing, answers, and winners on new game
             if (message.state.phase === "lobby") {
               setTypingStates(new Map());
               setPlayerAnswers(new Map());
+              setGameWinners([]);
             }
             break;
             
@@ -411,6 +482,13 @@ function AdminConsole({ onLogout }: { onLogout: () => void }) {
           case "quiz_start":
             // Update questions (without correct answers initially)
             setGameQuestions(message.questions.map(q => ({ ...q, correctAnswer: "" })));
+            break;
+            
+          case "game_end":
+            // Capture winners and update questions with correct answers
+            setGameWinners(message.winners);
+            setGameQuestions(message.questions);
+            setGamePhase("results");
             break;
         }
       } catch (error) {
@@ -574,6 +652,7 @@ function AdminConsole({ onLogout }: { onLogout: () => void }) {
           phase={gamePhase}
           typingStates={typingStates}
           playerAnswers={playerAnswers}
+          winners={gameWinners}
         />
 
         <Form {...form}>
