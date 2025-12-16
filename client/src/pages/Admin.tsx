@@ -250,6 +250,7 @@ const adminSettingsFormSchema = z.object({
   gameMode: z.enum(["general_knowledge", "screen_scrape"]),
   minPlayers: z.coerce.number().min(1).max(10),
   maxPlayers: z.coerce.number().min(1).max(20),
+  questionCount: z.coerce.number().min(5).max(15),
   scrapeUrl: z.string().url().optional().or(z.literal("")),
   scrapeCompanyName: z.string().optional(),
 }).refine((data) => data.minPlayers <= data.maxPlayers, {
@@ -516,6 +517,7 @@ function AdminConsole({ onLogout }: { onLogout: () => void }) {
       gameMode: "general_knowledge",
       minPlayers: 2,
       maxPlayers: 4,
+      questionCount: 5,
       scrapeUrl: "",
       scrapeCompanyName: "",
     },
@@ -527,6 +529,7 @@ function AdminConsole({ onLogout }: { onLogout: () => void }) {
         gameMode: settings.gameMode,
         minPlayers: settings.minPlayers,
         maxPlayers: settings.maxPlayers,
+        questionCount: settings.questionCount || 5,
         scrapeUrl: settings.scrapeUrl || "",
         scrapeCompanyName: settings.scrapeCompanyName || "",
       });
@@ -539,6 +542,7 @@ function AdminConsole({ onLogout }: { onLogout: () => void }) {
         gameMode: data.gameMode,
         minPlayers: data.minPlayers,
         maxPlayers: data.maxPlayers,
+        questionCount: data.questionCount,
       };
       
       if (data.gameMode === "screen_scrape") {
@@ -710,6 +714,34 @@ function AdminConsole({ onLogout }: { onLogout: () => void }) {
                     )}
                   />
                 </div>
+                <FormField
+                  control={form.control}
+                  name="questionCount"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Number of Questions</FormLabel>
+                      <FormControl>
+                        <div className="flex items-center gap-4">
+                          <Input
+                            type="number"
+                            min={5}
+                            max={15}
+                            className="w-24"
+                            {...field}
+                            data-testid="input-question-count"
+                          />
+                          <span className="text-sm text-muted-foreground">
+                            (5-15 questions per game)
+                          </span>
+                        </div>
+                      </FormControl>
+                      <FormDescription>
+                        75% will be multiple choice, 25% will be text-based
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
               </CardContent>
             </Card>
 

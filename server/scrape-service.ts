@@ -312,9 +312,10 @@ export async function scrapeWebsite(url: string): Promise<ScrapedContent> {
 
 export async function generateQuestionsFromMultiplePages(
   pages: ScrapedPage[],
-  companyName?: string
+  companyName?: string,
+  count: number = 5
 ): Promise<Question[]> {
-  console.log(`[ScrapeService] Generating questions from ${pages.length} pages...`);
+  console.log(`[ScrapeService] Generating ${count} questions from ${pages.length} pages...`);
   
   const combinedContent = pages.map(p => 
     `=== ${p.section} (${p.title}) ===\n${p.text}`
@@ -335,7 +336,7 @@ export async function generateQuestionsFromMultiplePages(
   
   const sectionsSummary = pages.map(p => p.section).join(", ");
   
-  const prompt = `You are a creative trivia question generator. Based on the following website content from ${companyName || pages[0]?.title || "this website"}, create exactly 5 UNIQUE trivia questions.
+  const prompt = `You are a creative trivia question generator. Based on the following website content from ${companyName || pages[0]?.title || "this website"}, create exactly ${count} UNIQUE trivia questions.
 
 IMPORTANT: Generate FRESH, DIFFERENT questions each time. ${selectedStyle}. Session ID: ${randomSeed}
 
@@ -345,7 +346,7 @@ ${companyName ? `Company/Organization: ${companyName}` : ''}
 Website Content:
 ${combinedContent.slice(0, 12000)}
 
-Generate 5 trivia questions about this company/website. Each question should:
+Generate ${count} trivia questions about this company/website. Each question should:
 1. Be about specific facts mentioned on the website (products, services, history, team, mission, values, locations, achievements, etc.)
 2. Draw from DIFFERENT sections of the content when possible (mix of About, Products, Team, News, etc.)
 3. Have a single-word or very short answer (1-3 words max)
@@ -353,7 +354,7 @@ Generate 5 trivia questions about this company/website. Each question should:
 5. Have a definitively correct answer based on the content
 6. Include 3 plausible but WRONG answers for multiple choice questions
 
-Return ONLY a valid JSON array with exactly 5 objects in this format:
+Return ONLY a valid JSON array with exactly ${count} objects in this format:
 [
   {
     "question": "What is [Company]'s main product?",
@@ -383,12 +384,12 @@ Important: Return ONLY the JSON array, no other text.`;
     
     const parsed = JSON.parse(jsonMatch[0]);
     
-    if (!Array.isArray(parsed) || parsed.length !== 5) {
-      throw new Error("Invalid response format - expected array of 5 questions");
+    if (!Array.isArray(parsed) || parsed.length < count) {
+      throw new Error(`Invalid response format - expected array of ${count} questions, got ${parsed.length}`);
     }
 
     // Generate all questions with choices first
-    const rawQuestions: Question[] = parsed.map((q: any) => {
+    const rawQuestions: Question[] = parsed.slice(0, count).map((q: any) => {
       const wrongAnswers = q.wrongAnswers || [];
       const allChoices = wrongAnswers.length >= 3 
         ? shuffleArray([q.correctAnswer, ...wrongAnswers.slice(0, 3)])
@@ -404,10 +405,11 @@ Important: Return ONLY the JSON array, no other text.`;
       };
     });
 
-    // Final pass: Guarantee exactly 3 multiple choice and 2 text
+    // Final pass: Guarantee 75% multiple choice (rounded up)
+    const targetMC = Math.ceil(count * 0.75);
     let mcCount = 0;
     const questions: Question[] = rawQuestions.map((q) => {
-      if (mcCount < 3 && q.choices && q.choices.length >= 4) {
+      if (mcCount < targetMC && q.choices && q.choices.length >= 4) {
         mcCount++;
         return { ...q, type: "multiple_choice" as QuestionType };
       } else {
@@ -416,8 +418,8 @@ Important: Return ONLY the JSON array, no other text.`;
       }
     });
 
-    if (mcCount < 3) {
-      console.warn(`[ScrapeService] WARNING: Only ${mcCount} multiple choice questions available (target: 3). Some questions lacked valid wrong answers.`);
+    if (mcCount < targetMC) {
+      console.warn(`[ScrapeService] WARNING: Only ${mcCount} multiple choice questions available (target: ${targetMC}). Some questions lacked valid wrong answers.`);
     }
 
     console.log(`[ScrapeService] Generated ${questions.length} questions from multi-page content (${mcCount} MC, ${questions.length - mcCount} text)`);
@@ -430,9 +432,10 @@ Important: Return ONLY the JSON array, no other text.`;
 
 export async function generateQuestionsFromContent(
   content: ScrapedContent,
-  companyName?: string
+  companyName?: string,
+  count: number = 5
 ): Promise<Question[]> {
-  console.log(`[ScrapeService] Generating questions from scraped content...`);
+  console.log(`[ScrapeService] Generating ${count} questions from scraped content...`);
   
   const randomSeed = Math.random().toString(36).substring(2, 8);
   const questionStyles = [
@@ -444,7 +447,7 @@ export async function generateQuestionsFromContent(
   ];
   const selectedStyle = questionStyles[Math.floor(Math.random() * questionStyles.length)];
   
-  const prompt = `You are a creative trivia question generator. Based on the following website content from ${companyName || content.title}, create exactly 5 UNIQUE trivia questions.
+  const prompt = `You are a creative trivia question generator. Based on the following website content from ${companyName || content.title}, create exactly ${count} UNIQUE trivia questions.
 
 IMPORTANT: Generate FRESH, DIFFERENT questions each time. ${selectedStyle}. Session ID: ${randomSeed}
 
@@ -455,14 +458,14 @@ ${companyName ? `Company/Organization: ${companyName}` : ''}
 Website Content:
 ${content.text.slice(0, 8000)}
 
-Generate 5 trivia questions about this company/website. Each question should:
+Generate ${count} trivia questions about this company/website. Each question should:
 1. Be about specific facts mentioned on the website (products, services, history, team, mission, etc.)
 2. Have a single-word or very short answer (1-3 words max)
 3. Be interesting and engaging
 4. Have a definitively correct answer based on the content
 5. Include 3 plausible but WRONG answers for multiple choice questions
 
-Return ONLY a valid JSON array with exactly 5 objects in this format:
+Return ONLY a valid JSON array with exactly ${count} objects in this format:
 [
   {
     "question": "What is [Company]'s main product?",
@@ -491,12 +494,12 @@ Important: Return ONLY the JSON array, no other text.`;
     
     const parsed = JSON.parse(jsonMatch[0]);
     
-    if (!Array.isArray(parsed) || parsed.length !== 5) {
-      throw new Error("Invalid response format - expected array of 5 questions");
+    if (!Array.isArray(parsed) || parsed.length < count) {
+      throw new Error(`Invalid response format - expected array of ${count} questions, got ${parsed.length}`);
     }
 
     // Generate all questions with choices first
-    const rawQuestions: Question[] = parsed.map((q: any) => {
+    const rawQuestions: Question[] = parsed.slice(0, count).map((q: any) => {
       const wrongAnswers = q.wrongAnswers || [];
       const allChoices = wrongAnswers.length >= 3 
         ? shuffleArray([q.correctAnswer, ...wrongAnswers.slice(0, 3)])
@@ -512,10 +515,11 @@ Important: Return ONLY the JSON array, no other text.`;
       };
     });
 
-    // Final pass: Guarantee exactly 3 multiple choice and 2 text
+    // Final pass: Guarantee 75% multiple choice (rounded up)
+    const targetMC = Math.ceil(count * 0.75);
     let mcCount = 0;
     const questions: Question[] = rawQuestions.map((q) => {
-      if (mcCount < 3 && q.choices && q.choices.length >= 4) {
+      if (mcCount < targetMC && q.choices && q.choices.length >= 4) {
         mcCount++;
         return { ...q, type: "multiple_choice" as QuestionType };
       } else {
@@ -524,8 +528,8 @@ Important: Return ONLY the JSON array, no other text.`;
       }
     });
 
-    if (mcCount < 3) {
-      console.warn(`[ScrapeService] WARNING: Only ${mcCount} multiple choice questions available (target: 3). Some questions lacked valid wrong answers.`);
+    if (mcCount < targetMC) {
+      console.warn(`[ScrapeService] WARNING: Only ${mcCount} multiple choice questions available (target: ${targetMC}). Some questions lacked valid wrong answers.`);
     }
 
     console.log(`[ScrapeService] Generated ${questions.length} questions successfully (${mcCount} MC, ${questions.length - mcCount} text)`);
@@ -538,14 +542,15 @@ Important: Return ONLY the JSON array, no other text.`;
 
 export async function scrapeAndGenerateQuestions(
   url: string,
-  companyName?: string
+  companyName?: string,
+  count: number = 5
 ): Promise<Question[]> {
   try {
     const pages = await scrapeWebsiteMultiPage(url);
-    return generateQuestionsFromMultiplePages(pages, companyName);
+    return generateQuestionsFromMultiplePages(pages, companyName, count);
   } catch (error) {
     console.log(`[ScrapeService] Multi-page scrape failed, falling back to single page:`, error);
     const content = await scrapeWebsite(url);
-    return generateQuestionsFromContent(content, companyName);
+    return generateQuestionsFromContent(content, companyName, count);
   }
 }

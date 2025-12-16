@@ -161,10 +161,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
           throw new Error("No website URL configured for Screen Scrape mode. Admin must set a URL.");
         }
         
-        console.log(`[QuizMe] Screen Scrape Mode - Generating questions from: ${scrapeConfig.url}`);
+        const questionCount = gameManager.getQuestionCount();
+        console.log(`[QuizMe] Screen Scrape Mode - Generating ${questionCount} questions from: ${scrapeConfig.url}`);
         
         try {
-          questions = await scrapeAndGenerateQuestions(scrapeConfig.url, scrapeConfig.companyName);
+          questions = await scrapeAndGenerateQuestions(scrapeConfig.url, scrapeConfig.companyName, questionCount);
           selectedTopics = [scrapeConfig.companyName || "Company Quiz"];
           console.log(`[QuizMe] Generated ${questions.length} questions from scraped content`);
         } catch (scrapeError) {

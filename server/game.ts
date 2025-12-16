@@ -6,6 +6,7 @@ const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
   gameMode: "general_knowledge",
   minPlayers: 2,
   maxPlayers: 4,
+  questionCount: 5,
 };
 
 export class GameManager {
@@ -45,10 +46,12 @@ export class GameManager {
     
     return {
       ...this.state,
-      questions: this.state.questions.map(({ id, question }) => ({ 
+      questions: this.state.questions.map(({ id, question, type, choices }) => ({ 
         id, 
         question, 
-        correctAnswer: "" 
+        correctAnswer: "",
+        type: type || "text",
+        choices,
       })),
     };
   }
@@ -186,7 +189,16 @@ export class GameManager {
   }
 
   getQuestionsWithoutAnswers(): Omit<Question, "correctAnswer">[] {
-    return this.state.questions.map(({ id, question }) => ({ id, question }));
+    return this.state.questions.map(({ id, question, type, choices }) => ({ 
+      id, 
+      question, 
+      type: type || "text",
+      choices,
+    }));
+  }
+
+  getQuestionCount(): number {
+    return this.adminSettings.questionCount;
   }
 
   // Get questions WITH correct answers (for results display)

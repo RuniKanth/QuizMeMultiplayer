@@ -157,9 +157,10 @@ function decodeHTMLEntities(text: string): string {
 
 export async function generateCurrentEventsQuestions(
   subtopic: CurrentEventsSubtopic,
-  url: string
+  url: string,
+  count: number = 5
 ): Promise<Question[]> {
-  console.log(`[CurrentEvents] Generating questions for ${subtopic}...`);
+  console.log(`[CurrentEvents] Generating ${count} questions for ${subtopic}...`);
   
   const newsContent = await fetchNewsContent(url, subtopic);
   
@@ -186,7 +187,7 @@ ${newsContent.summaries.join('\n\n')}
     "Current Entertainment": "celebrities, movies, TV shows, music, entertainment news",
   }[subtopic];
   
-  const prompt = `You are a current events trivia expert. Based on the following ${subtopic.toLowerCase()} content, create exactly 5 UNIQUE, ACCURATE trivia questions.
+  const prompt = `You are a current events trivia expert. Based on the following ${subtopic.toLowerCase()} content, create exactly ${count} UNIQUE, ACCURATE trivia questions.
 
 CRITICAL REQUIREMENTS:
 1. Questions MUST be about RECENT events (today or this week)
@@ -201,13 +202,13 @@ Session ID: ${randomSeed}
 
 ${contentForAI}
 
-Generate 5 trivia questions. Each should:
+Generate ${count} trivia questions. Each should:
 - Be specific about a recent event mentioned in the content
 - Have a definitively correct short answer (1-3 words)
 - Be interesting and engaging for quiz players
 - Not repeat topics between questions
 
-Return ONLY a valid JSON array with exactly 5 objects:
+Return ONLY a valid JSON array with exactly ${count} objects:
 [
   {
     "question": "Which team won [specific game/event]?",
@@ -237,13 +238,13 @@ Important: Return ONLY the JSON array, no other text.`;
     
     const parsed = JSON.parse(jsonMatch[0]);
     
-    if (!Array.isArray(parsed) || parsed.length < 5) {
-      throw new Error(`Invalid response format - expected array of 5 questions, got ${parsed.length}`);
+    if (!Array.isArray(parsed) || parsed.length < count) {
+      throw new Error(`Invalid response format - expected array of ${count} questions, got ${parsed.length}`);
     }
 
     // Generate all questions with choices first (filter out used ones)
     const rawQuestions: Question[] = [];
-    for (const q of parsed) {
+    for (const q of parsed.slice(0, count)) {
       if (!isQuestionUsed(q.question)) {
         addUsedQuestion(q.question);
         const wrongAnswers = q.wrongAnswers || [];
@@ -263,14 +264,15 @@ Important: Return ONLY the JSON array, no other text.`;
       }
     }
     
-    if (rawQuestions.length < 5) {
-      console.warn(`[CurrentEvents] Only ${rawQuestions.length} unique questions generated`);
+    if (rawQuestions.length < count) {
+      console.warn(`[CurrentEvents] Only ${rawQuestions.length} unique questions generated (target: ${count})`);
     }
 
-    // Final pass: Guarantee exactly 3 multiple choice and 2 text
+    // Final pass: Guarantee 75% multiple choice (rounded up)
+    const targetMC = Math.ceil(count * 0.75);
     let mcCount = 0;
     const questions: Question[] = rawQuestions.map((q) => {
-      if (mcCount < 3 && q.choices && q.choices.length >= 4) {
+      if (mcCount < targetMC && q.choices && q.choices.length >= 4) {
         mcCount++;
         return { ...q, type: "multiple_choice" as QuestionType };
       } else {
@@ -279,8 +281,8 @@ Important: Return ONLY the JSON array, no other text.`;
       }
     });
 
-    if (mcCount < 3) {
-      console.warn(`[CurrentEvents] WARNING: Only ${mcCount} multiple choice questions available (target: 3). Some questions lacked valid wrong answers.`);
+    if (mcCount < targetMC) {
+      console.warn(`[CurrentEvents] WARNING: Only ${mcCount} multiple choice questions available (target: ${targetMC}). Some questions lacked valid wrong answers.`);
     }
 
     console.log(`[CurrentEvents] Generated ${questions.length} questions for ${subtopic} (${mcCount} MC, ${questions.length - mcCount} text)`);
@@ -291,12 +293,12 @@ Important: Return ONLY the JSON array, no other text.`;
   }
 }
 
-export async function fetchCurrentEventsQuestions(): Promise<{
+export async function fetchCurrentEventsQuestions(count: number = 5): Promise<{
   questions: Question[];
   subtopic: CurrentEventsSubtopic;
 }> {
   const { subtopic, url } = selectRandomSubtopic();
-  const questions = await generateCurrentEventsQuestions(subtopic, url);
+  const questions = await generateCurrentEventsQuestions(subtopic, url, count);
   
   return { questions, subtopic };
 }

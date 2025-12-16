@@ -130,33 +130,21 @@ export async function fetchTriviaQuestions(
         continue;
       }
       
-      // Process questions - 3 out of 5 will be multiple choice
+      // Process questions - collect all with choices first, assign types later
       for (const q of data.results) {
         const decodedQuestion = decodeHTMLEntities(q.question);
         const correctAnswer = decodeHTMLEntities(q.correct_answer);
         const incorrectAnswers = q.incorrect_answers.map(decodeHTMLEntities);
         
-        // Determine if this should be multiple choice (roughly 60% = 3 out of 5)
-        const isMultipleChoice = questions.length % 5 < 3; // First 3 of every 5 are multiple choice
-        
-        if (isMultipleChoice) {
-          // Shuffle all choices together
-          const allChoices = shuffleArray([correctAnswer, ...incorrectAnswers]);
-          questions.push({
-            question: decodedQuestion,
-            correctAnswer: correctAnswer,
-            fullAnswer: correctAnswer,
-            type: "multiple_choice",
-            choices: allChoices,
-          });
-        } else {
-          questions.push({
-            question: decodedQuestion,
-            correctAnswer: correctAnswer,
-            fullAnswer: correctAnswer,
-            type: "text",
-          });
-        }
+        // Shuffle all choices together
+        const allChoices = shuffleArray([correctAnswer, ...incorrectAnswers]);
+        questions.push({
+          question: decodedQuestion,
+          correctAnswer: correctAnswer,
+          fullAnswer: correctAnswer,
+          type: "text", // Will be assigned in final pass
+          choices: allChoices,
+        });
         
         if (questions.length >= count) {
           break;
@@ -190,35 +178,24 @@ export async function fetchTriviaQuestions(
           const correctAnswer = decodeHTMLEntities(q.correct_answer);
           const incorrectAnswers = q.incorrect_answers.map(decodeHTMLEntities);
           
-          // Continue the pattern - determine based on current length
-          const isMultipleChoice = questions.length % 5 < 3;
-          
-          if (isMultipleChoice) {
-            const allChoices = shuffleArray([correctAnswer, ...incorrectAnswers]);
-            questions.push({
-              question: decodedQuestion,
-              correctAnswer: correctAnswer,
-              fullAnswer: correctAnswer,
-              type: "multiple_choice",
-              choices: allChoices,
-            });
-          } else {
-            questions.push({
-              question: decodedQuestion,
-              correctAnswer: correctAnswer,
-              fullAnswer: correctAnswer,
-              type: "text",
-            });
-          }
+          const allChoices = shuffleArray([correctAnswer, ...incorrectAnswers]);
+          questions.push({
+            question: decodedQuestion,
+            correctAnswer: correctAnswer,
+            fullAnswer: correctAnswer,
+            type: "text", // Will be assigned in final pass
+            choices: allChoices,
+          });
         }
       }
     }
     
-    // Final pass: Guarantee exactly 3 multiple choice and 2 text questions
+    // Final pass: Guarantee 75% multiple choice (rounded up)
     const finalQuestions = questions.slice(0, count);
+    const targetMC = Math.ceil(count * 0.75);
     let mcCount = 0;
     for (let i = 0; i < finalQuestions.length; i++) {
-      if (mcCount < 3 && finalQuestions[i].choices && finalQuestions[i].choices!.length >= 4) {
+      if (mcCount < targetMC && finalQuestions[i].choices && finalQuestions[i].choices!.length >= 4) {
         finalQuestions[i].type = "multiple_choice";
         mcCount++;
       } else {
@@ -227,8 +204,8 @@ export async function fetchTriviaQuestions(
       }
     }
     
-    if (mcCount < 3) {
-      console.warn(`[OpenTriviaDB] WARNING: Only ${mcCount} multiple choice questions available (target: 3). Some questions lacked valid choices.`);
+    if (mcCount < targetMC) {
+      console.warn(`[OpenTriviaDB] WARNING: Only ${mcCount} multiple choice questions available (target: ${targetMC}). Some questions lacked valid choices.`);
     }
     
     console.log(`[OpenTriviaDB] Successfully fetched ${finalQuestions.length} verified questions (${mcCount} MC, ${finalQuestions.length - mcCount} text)`);
