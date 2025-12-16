@@ -45,4 +45,4 @@ integrations = ["javascript_openai:1.0.0", "perplexity_v0:1.0.0", "javascript_we
 
 [userenv.shared]
 ADMIN_USERNAME = "arun2005@gmail.com"
-ADMIN_PASSWORD = "1234@1234a"
+ADMIN_PASSWORD = "arun@arun"
