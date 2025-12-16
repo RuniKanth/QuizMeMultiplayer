@@ -205,10 +205,8 @@ export function Quiz({
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                           {question.choices.map((choice, choiceIndex) => {
                             const isSelected = answers[question.id] === choice;
-                            const explanation = aiExplanations.get(question.id);
-                            const correctAnswer = question.correctAnswer || explanation?.correctAnswer;
-                            const isCorrectChoice = isAnswered && correctAnswer && choice.toLowerCase().trim() === correctAnswer.toLowerCase().trim();
-                            const isWrongSelection = isAnswered && isSelected && !isCorrectChoice;
+                            const isSelectedCorrect = isAnswered && isSelected && isCorrect;
+                            const isSelectedWrong = isAnswered && isSelected && !isCorrect;
                             
                             return (
                               <Button
@@ -222,16 +220,16 @@ export function Quiz({
                                 }}
                                 disabled={isAnswered || timeLeft === 0}
                                 className={`h-auto min-h-12 py-3 px-4 text-left justify-start whitespace-normal ${
-                                  isCorrectChoice
+                                  isSelectedCorrect
                                     ? "bg-green-500 hover:bg-green-500 border-green-500 text-white"
-                                    : isWrongSelection
+                                    : isSelectedWrong
                                     ? "bg-red-500 hover:bg-red-500 border-red-500 text-white"
                                     : ""
                                 }`}
                               >
                                 <span className="font-medium mr-2">{String.fromCharCode(65 + choiceIndex)}.</span>
                                 {choice}
-                                {isCorrectChoice && <Check className="w-4 h-4 ml-auto" />}
+                                {isSelectedCorrect && <Check className="w-4 h-4 ml-auto" />}
                               </Button>
                             );
                           })}
