@@ -64,7 +64,20 @@ export async function generateQuestionsFromContent(
 ): Promise<Question[]> {
   console.log(`[ScrapeService] Generating questions from scraped content...`);
   
-  const prompt = `You are a trivia question generator. Based on the following website content from ${companyName || content.title}, create exactly 5 trivia questions.
+  // Generate a random seed to encourage variety in questions
+  const randomSeed = Math.random().toString(36).substring(2, 8);
+  const questionStyles = [
+    "Focus on numbers, statistics, and data",
+    "Focus on names of people, products, or services",
+    "Focus on dates, years, and timelines",
+    "Focus on locations and places mentioned",
+    "Focus on unique features and differentiators",
+  ];
+  const selectedStyle = questionStyles[Math.floor(Math.random() * questionStyles.length)];
+  
+  const prompt = `You are a creative trivia question generator. Based on the following website content from ${companyName || content.title}, create exactly 5 UNIQUE trivia questions.
+
+IMPORTANT: Generate FRESH, DIFFERENT questions each time. ${selectedStyle}. Session ID: ${randomSeed}
 
 Website URL: ${content.url}
 Website Title: ${content.title}
@@ -94,7 +107,7 @@ Important: Return ONLY the JSON array, no other text.`;
     const response = await openai.chat.completions.create({
       model: "gpt-4o",
       messages: [{ role: "user", content: prompt }],
-      temperature: 0.7,
+      temperature: 0.95, // High temperature for varied questions each game
       max_tokens: 1500,
     });
 
