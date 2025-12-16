@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -11,8 +11,164 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
-import { Settings, Users, Globe, BookOpen, Loader2, RefreshCw, Lock, LogOut } from "lucide-react";
-import type { AdminSettings } from "@shared/schema";
+import { Settings, Users, Globe, BookOpen, Loader2, RefreshCw, Lock, LogOut, Monitor, CheckCircle2, XCircle, Circle } from "lucide-react";
+import type { AdminSettings, Question, Player, GamePhase, WSServerMessage } from "@shared/schema";
+import { Badge } from "@/components/ui/badge";
+
+// Typing indicator animation
+function TypingIndicator() {
+  return (
+    <span className="inline-flex items-center gap-0.5">
+      <span className="w-1.5 h-1.5 bg-primary rounded-full animate-bounce" style={{ animationDelay: "0ms" }} />
+      <span className="w-1.5 h-1.5 bg-primary rounded-full animate-bounce" style={{ animationDelay: "150ms" }} />
+      <span className="w-1.5 h-1.5 bg-primary rounded-full animate-bounce" style={{ animationDelay: "300ms" }} />
+    </span>
+  );
+}
+
+// Player answer state for tracking
+interface PlayerAnswerState {
+  playerId: string;
+  playerName: string;
+  answer?: string;
+  isTyping: boolean;
+  isCorrect?: boolean;
+  isPartial?: boolean;
+}
+
+// Live Game Monitor Component
+function LiveGameMonitor({
+  questions,
+  players,
+  phase,
+  typingStates,
+  playerAnswers,
+}: {
+  questions: Question[];
+  players: Player[];
+  phase: GamePhase;
+  typingStates: Map<string, { playerId: string; playerName: string; questionId: string }>;
+  playerAnswers: Map<string, PlayerAnswerState[]>;
+}) {
+  if (phase === "lobby") {
+    return (
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-lg flex items-center gap-2">
+            <Monitor className="h-5 w-5" />
+            Live Game Monitor
+          </CardTitle>
+          <CardDescription>
+            The game hasn't started yet. Waiting for players to join...
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="text-center text-muted-foreground py-8">
+            <Monitor className="h-12 w-12 mx-auto mb-4 opacity-50" />
+            <p>Questions and player activity will appear here during the quiz.</p>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="text-lg flex items-center gap-2">
+          <Monitor className="h-5 w-5" />
+          Live Game Monitor
+          <Badge variant={phase === "quiz" ? "default" : "secondary"} className="ml-2">
+            {phase === "quiz" ? "LIVE" : phase.toUpperCase()}
+          </Badge>
+        </CardTitle>
+        <CardDescription>
+          Real-time view of questions and player responses
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {questions.length === 0 ? (
+          <div className="text-center text-muted-foreground py-4">
+            Loading questions...
+          </div>
+        ) : (
+          questions.map((question, index) => {
+            const answersForQuestion = playerAnswers.get(question.id) || [];
+            const typingForQuestion = Array.from(typingStates.values()).filter(
+              t => t.questionId === question.id
+            );
+
+            return (
+              <div
+                key={question.id}
+                className="p-4 rounded-lg border bg-muted/30"
+                data-testid={`question-monitor-${index}`}
+              >
+                <div className="flex items-start gap-3 mb-3">
+                  <span className="flex-shrink-0 w-7 h-7 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-sm font-bold">
+                    {index + 1}
+                  </span>
+                  <div className="flex-1">
+                    <p className="font-medium">{question.question}</p>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      Answer: <span className="font-mono text-foreground">{question.correctAnswer}</span>
+                    </p>
+                  </div>
+                </div>
+
+                {/* Player responses */}
+                <div className="ml-10 space-y-2">
+                  {players.map(player => {
+                    const playerAnswer = answersForQuestion.find(a => a.playerId === player.id);
+                    const isTyping = typingForQuestion.some(t => t.playerId === player.id);
+
+                    return (
+                      <div
+                        key={player.id}
+                        className="flex items-center gap-2 text-sm"
+                        data-testid={`player-answer-${player.id}-${question.id}`}
+                      >
+                        <span className="font-medium w-24 truncate">{player.name}:</span>
+                        
+                        {isTyping && !playerAnswer?.answer ? (
+                          <span className="flex items-center gap-2 text-muted-foreground">
+                            <TypingIndicator />
+                            <span className="text-xs">typing...</span>
+                          </span>
+                        ) : playerAnswer?.answer ? (
+                          <span className="flex items-center gap-2">
+                            {playerAnswer.isCorrect ? (
+                              <CheckCircle2 className="h-4 w-4 text-green-500" />
+                            ) : playerAnswer.isPartial ? (
+                              <Circle className="h-4 w-4 text-yellow-500 fill-yellow-500/30" />
+                            ) : (
+                              <XCircle className="h-4 w-4 text-red-500" />
+                            )}
+                            <span className={
+                              playerAnswer.isCorrect 
+                                ? "text-green-600 dark:text-green-400" 
+                                : playerAnswer.isPartial
+                                ? "text-yellow-600 dark:text-yellow-400"
+                                : "text-red-600 dark:text-red-400"
+                            }>
+                              "{playerAnswer.answer}"
+                            </span>
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground italic">waiting...</span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })
+        )}
+      </CardContent>
+    </Card>
+  );
+}
 
 const loginFormSchema = z.object({
   username: z.string().email("Please enter a valid email"),
@@ -147,6 +303,15 @@ function LoginForm({ onLogin }: { onLogin: () => void }) {
 function AdminConsole({ onLogout }: { onLogout: () => void }) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const wsRef = useRef<WebSocket | null>(null);
+  
+  // Live game monitoring state
+  const [gamePhase, setGamePhase] = useState<GamePhase>("lobby");
+  const [gameQuestions, setGameQuestions] = useState<Question[]>([]);
+  const [gamePlayers, setGamePlayers] = useState<Player[]>([]);
+  const [typingStates, setTypingStates] = useState<Map<string, { playerId: string; playerName: string; questionId: string }>>(new Map());
+  const [playerAnswers, setPlayerAnswers] = useState<Map<string, PlayerAnswerState[]>>(new Map());
+  const [wsConnected, setWsConnected] = useState(false);
   
   const { data: settings, isLoading, refetch } = useQuery<AdminSettings>({
     queryKey: ["/api/admin/settings"],
@@ -160,6 +325,112 @@ function AdminConsole({ onLogout }: { onLogout: () => void }) {
     queryKey: ["/api/admin/status"],
     refetchInterval: 5000,
   });
+
+  // WebSocket connection for live game monitoring
+  useEffect(() => {
+    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+    const wsUrl = `${protocol}//${window.location.host}/ws`;
+    
+    const ws = new WebSocket(wsUrl);
+    wsRef.current = ws;
+    
+    ws.onopen = () => {
+      console.log("[Admin] WebSocket connected");
+      setWsConnected(true);
+      // Subscribe to admin updates
+      ws.send(JSON.stringify({ type: "admin_subscribe" }));
+    };
+    
+    ws.onmessage = (event) => {
+      try {
+        const message: WSServerMessage = JSON.parse(event.data);
+        
+        switch (message.type) {
+          case "admin_game_monitor":
+            setGameQuestions(message.questions);
+            setGamePlayers(message.players);
+            setGamePhase(message.phase);
+            break;
+            
+          case "game_state":
+            setGamePhase(message.state.phase);
+            setGamePlayers(message.state.players);
+            if (message.state.questions.length > 0) {
+              setGameQuestions(message.state.questions);
+            }
+            // Reset typing and answers on new game
+            if (message.state.phase === "lobby") {
+              setTypingStates(new Map());
+              setPlayerAnswers(new Map());
+            }
+            break;
+            
+          case "player_typing_update":
+            setTypingStates(prev => {
+              const next = new Map(prev);
+              const key = `${message.playerId}-${message.questionId}`;
+              if (message.isTyping) {
+                next.set(key, {
+                  playerId: message.playerId,
+                  playerName: message.playerName,
+                  questionId: message.questionId,
+                });
+              } else {
+                next.delete(key);
+              }
+              return next;
+            });
+            break;
+            
+          case "player_answer_update":
+            setPlayerAnswers(prev => {
+              const next = new Map(prev);
+              const existing = next.get(message.questionId) || [];
+              // Remove any previous answer from this player for this question
+              const filtered = existing.filter(a => a.playerId !== message.playerId);
+              filtered.push({
+                playerId: message.playerId,
+                playerName: message.playerName,
+                answer: message.answer,
+                isTyping: false,
+                isCorrect: message.isCorrect,
+                isPartial: message.isPartial,
+              });
+              next.set(message.questionId, filtered);
+              return next;
+            });
+            // Clear typing state when answer is submitted
+            setTypingStates(prev => {
+              const next = new Map(prev);
+              const key = `${message.playerId}-${message.questionId}`;
+              next.delete(key);
+              return next;
+            });
+            break;
+            
+          case "quiz_start":
+            // Update questions (without correct answers initially)
+            setGameQuestions(message.questions.map(q => ({ ...q, correctAnswer: "" })));
+            break;
+        }
+      } catch (error) {
+        console.error("[Admin] Failed to parse WebSocket message:", error);
+      }
+    };
+    
+    ws.onclose = () => {
+      console.log("[Admin] WebSocket disconnected");
+      setWsConnected(false);
+    };
+    
+    ws.onerror = (error) => {
+      console.error("[Admin] WebSocket error:", error);
+    };
+    
+    return () => {
+      ws.close();
+    };
+  }, []);
 
   const form = useForm<AdminSettingsFormData>({
     resolver: zodResolver(adminSettingsFormSchema),
@@ -269,6 +540,12 @@ function AdminConsole({ onLogout }: { onLogout: () => void }) {
               <CardTitle className="text-lg flex items-center gap-2">
                 <Settings className="h-5 w-5" />
                 Game Status
+                {wsConnected && (
+                  <Badge variant="outline" className="ml-2 text-green-600 border-green-600">
+                    <span className="w-2 h-2 bg-green-500 rounded-full mr-1.5 animate-pulse" />
+                    Live
+                  </Badge>
+                )}
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -289,6 +566,15 @@ function AdminConsole({ onLogout }: { onLogout: () => void }) {
             </CardContent>
           </Card>
         )}
+
+        {/* Live Game Monitor */}
+        <LiveGameMonitor
+          questions={gameQuestions}
+          players={gamePlayers}
+          phase={gamePhase}
+          typingStates={typingStates}
+          playerAnswers={playerAnswers}
+        />
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
