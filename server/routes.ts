@@ -300,7 +300,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             console.error("[AI] Failed to generate post-game insights:", err);
           });
         }, 90000); // 90 seconds
-      }, 5000); // 5 second countdown showing topics
+      }, 3000); // 3 second countdown showing topics
     } catch (error) {
       console.error("Error during game flow:", error);
       broadcast({
