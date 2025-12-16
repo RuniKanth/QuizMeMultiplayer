@@ -26,6 +26,7 @@ export default function Home() {
   const [postGameInsights, setPostGameInsights] = useState<string | null>(null);
   
   const wsRef = useRef<WebSocket | null>(null);
+  const currentPlayerIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
@@ -49,7 +50,9 @@ export default function Home() {
           break;
 
         case "player_joined":
-          if (!currentPlayerId) {
+          // Use ref to avoid stale closure - only set for the first join
+          if (!currentPlayerIdRef.current) {
+            currentPlayerIdRef.current = message.player.id;
             setCurrentPlayerId(message.player.id);
           }
           break;
@@ -84,8 +87,8 @@ export default function Home() {
           break;
 
         case "answer_result":
-          // Only mark question as answered for the current player
-          if (message.playerId === currentPlayerId) {
+          // Only mark question as answered for the current player (use ref to avoid stale closure)
+          if (message.playerId === currentPlayerIdRef.current) {
             setAnsweredQuestions((prev) => {
               const newSet = new Set(prev);
               newSet.add(message.questionId);
@@ -163,7 +166,7 @@ export default function Home() {
     return () => {
       ws.close();
     };
-  }, [currentPlayerId]);
+  }, []); // Empty dependency - only connect once on mount
 
   const sendMessage = (message: WSClientMessage) => {
     if (wsRef.current?.readyState === WebSocket.OPEN) {
