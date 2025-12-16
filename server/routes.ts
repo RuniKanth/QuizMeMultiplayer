@@ -20,6 +20,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   const gameManager = new GameManager();
   const clients = new Set<WebSocket>();
   const playerConnections = new Map<string, WebSocket>(); // Track player ID to WebSocket
+  const adminConnections = new Set<WebSocket>(); // Track admin console connections
   let quizTimer: NodeJS.Timeout | null = null;
   
   // Initialize question cache and background worker
@@ -133,6 +134,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     if (client.readyState === WebSocket.OPEN) {
       client.send(JSON.stringify(message));
     }
+  };
+
+  // Broadcast to admin console connections only
+  const broadcastToAdmins = (message: WSServerMessage) => {
+    const data = JSON.stringify(message);
+    adminConnections.forEach((client) => {
+      if (client.readyState === WebSocket.OPEN) {
+        client.send(data);
+      }
+    });
   };
 
   // Game flow function
@@ -414,6 +425,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 partialCredit: result.partial,
               });
 
+              // Send detailed answer update to admin monitors
+              const answeringPlayer = gameManager.getState().players.find(p => p.id === message.playerId);
+              if (answeringPlayer) {
+                broadcastToAdmins({
+                  type: "player_answer_update",
+                  playerId: message.playerId,
+                  playerName: answeringPlayer.name,
+                  questionId: message.questionId,
+                  answer: message.answer,
+                  isCorrect: result.correct,
+                  isPartial: result.partial,
+                });
+              }
+
               // Generate AI explanation asynchronously (don't wait for it)
               generateExplanation(
                 question.question,
@@ -458,6 +483,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
             }
             break;
           }
+
+          case "admin_subscribe": {
+            // Admin console wants to receive live game updates
+            adminConnections.add(ws);
+            console.log("[Admin] Admin console subscribed to live updates");
+            
+            // Send current game state to admin
+            const state = gameManager.getState();
+            sendToClient(ws, {
+              type: "admin_game_monitor",
+              questions: state.questions,
+              players: state.players,
+              phase: state.phase,
+            });
+            break;
+          }
+
+          case "player_typing": {
+            // Player is typing - broadcast to admin monitors
+            const typingPlayer = gameManager.getState().players.find(p => p.id === message.playerId);
+            if (typingPlayer) {
+              broadcastToAdmins({
+                type: "player_typing_update",
+                playerId: message.playerId,
+                playerName: typingPlayer.name,
+                questionId: message.questionId,
+                isTyping: message.isTyping,
+              });
+            }
+            break;
+          }
         }
       } catch (error) {
         console.error("Error processing message:", error);
@@ -471,6 +527,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     ws.on("close", () => {
       console.log("Client disconnected");
       clients.delete(ws);
+      
+      // Remove from admin connections if applicable
+      if (adminConnections.has(ws)) {
+        adminConnections.delete(ws);
+        console.log("[Admin] Admin console disconnected");
+      }
       
       // Find and remove the disconnected player
       let disconnectedPlayerId: string | null = null;
