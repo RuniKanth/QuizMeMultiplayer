@@ -4,6 +4,7 @@ import { TopicReveal } from "@/components/TopicReveal";
 import { Countdown } from "@/components/Countdown";
 import { Quiz } from "@/components/Quiz";
 import { Results } from "@/components/Results";
+import { Footer } from "@/components/Footer";
 import type { GameState, Player, Question, WSClientMessage, WSServerMessage, AdminSettings } from "@shared/schema";
 
 export default function Home() {
@@ -277,5 +278,10 @@ export default function Home() {
     }
   };
 
-  return <div className="antialiased">{renderPhase()}</div>;
+  return (
+    <div className="antialiased min-h-screen flex flex-col">
+      <div className="flex-1">{renderPhase()}</div>
+      <Footer />
+    </div>
+  );
 }

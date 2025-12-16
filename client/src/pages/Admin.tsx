@@ -14,6 +14,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { Settings, Users, Globe, BookOpen, Loader2, RefreshCw, Lock, LogOut, Monitor, CheckCircle2, XCircle, Circle, Trophy, Medal, Award } from "lucide-react";
 import type { AdminSettings, Question, Player, GamePhase, WSServerMessage } from "@shared/schema";
 import { Badge } from "@/components/ui/badge";
+import { Footer } from "@/components/Footer";
 
 // Typing indicator animation
 function TypingIndicator() {
@@ -895,9 +896,16 @@ export default function Admin() {
     setIsAuthenticated(false);
   };
 
-  if (!isAuthenticated) {
-    return <LoginForm onLogin={handleLogin} />;
-  }
-
-  return <AdminConsole onLogout={handleLogout} />;
+  return (
+    <div className="min-h-screen flex flex-col">
+      <div className="flex-1">
+        {!isAuthenticated ? (
+          <LoginForm onLogin={handleLogin} />
+        ) : (
+          <AdminConsole onLogout={handleLogout} />
+        )}
+      </div>
+      <Footer />
+    </div>
+  );
 }
