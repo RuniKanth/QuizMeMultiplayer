@@ -10,13 +10,28 @@ The application uses WebSocket connections for real-time gameplay synchronizatio
 
 Preferred communication style: Simple, everyday language.
 
-## Recent Changes (December 13, 2025)
+## Recent Changes (December 16, 2025)
+
+### Current Events Agentic Feature
+- **Renamed "Current News" to "Current Events"** - Parent category with intelligent subtopics
+- **Agentic Subtopics** - Automatically scrapes news from:
+  - **Current News** → news.google.com
+  - **Current Sports** → espn.com
+  - **Current Entertainment** → msn.com/entertainment
+- **Smart Question Generation** - Uses same AI pipeline as Screen Scrape mode for accurate, fresh questions
+- **Question Deduplication** - Tracks used questions (up to 500) to prevent repetition across game sessions
+- **Hybrid Topic Handling** - Current Events uses agentic scraping, other categories use OpenTriviaDB
+
+### New Files
+- `server/current-events-service.ts` - Agentic news scraping with subtopic selection and deduplication
+
+### Previous Changes (December 13, 2025)
 
 ### Admin Console Feature
 - **Admin Console UI**: New `/admin` route with full game configuration interface
 - **Player Settings**: Configurable min (1-10) and max (1-20) players
 - **Game Modes**:
-  - **General Knowledge**: Uses pre-cached AI trivia questions from news
+  - **General Knowledge**: Uses OpenTriviaDB + agentic Current Events scraping
   - **Screen Scrape**: Enter any website URL, AI generates 5 questions from content
 - **Real-time Settings Broadcast**: Admin changes instantly update all connected players via WebSocket
 - **REST API Endpoints**:
@@ -24,7 +39,7 @@ Preferred communication style: Simple, everyday language.
   - `PUT /api/admin/settings` - Update settings with validation
   - `GET /api/admin/status` - Get current game phase and player count
 
-### New Files
+### Other Files
 - `server/scrape-service.ts` - Website fetching, parsing, and OpenAI question generation
 - `client/src/pages/Admin.tsx` - Admin console UI with forms
 
