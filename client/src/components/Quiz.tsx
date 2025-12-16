@@ -6,8 +6,17 @@ import { Badge } from "@/components/ui/badge";
 import { Check, Lock, Clock, Trophy } from "lucide-react";
 import type { Player, Question } from "@shared/schema";
 
+interface QuizQuestion {
+  id: string;
+  question: string;
+  fullAnswer?: string;
+  explanation?: string;
+  type?: "multiple_choice" | "text";
+  choices?: string[];
+}
+
 interface QuizProps {
-  questions: Omit<Question, "correctAnswer">[];
+  questions: QuizQuestion[];
   players: Player[];
   currentPlayerId: string;
   quizStartTime: number;
@@ -189,52 +198,110 @@ export function Quiz({
                       {question.question}
                     </p>
 
-                    <div className="flex items-center gap-2">
-                      <Input
-                        data-testid={`input-answer-${index}`}
-                        type="text"
-                        placeholder="Your answer..."
-                        value={answers[question.id] || ""}
-                        onChange={(e) => {
-                          setAnswers({ ...answers, [question.id]: e.target.value });
-                          handleTypingStart(question.id);
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") {
-                            handleSubmit(question.id);
-                          }
-                        }}
-                        className={`h-12 text-lg flex-1 ${
-                          isAnswered
-                            ? isCorrect
-                              ? "border-2 border-green-500"
-                              : isPartial
-                              ? "border-2 border-yellow-500"
-                              : "border-2 border-red-500"
-                            : ""
-                        }`}
-                        disabled={isAnswered || timeLeft === 0}
-                      />
-
-                      {!isAnswered ? (
-                        <Button
-                          data-testid={`button-submit-${index}`}
-                          onClick={() => handleSubmit(question.id)}
-                          disabled={!answers[question.id]?.trim() || timeLeft === 0}
-                          className="px-8 py-3 font-semibold"
-                        >
-                          Submit
-                        </Button>
-                      ) : (
-                        <div className="flex items-center gap-2 px-4">
-                          {isCorrect ? (
-                            <Check className="w-5 h-5 text-green-500" />
-                          ) : (
-                            <Lock className="w-5 h-5 text-muted-foreground" />
-                          )}
+                    {/* Multiple Choice Questions */}
+                    {question.type === "multiple_choice" && question.choices ? (
+                      <div className="space-y-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {question.choices.map((choice, choiceIndex) => {
+                            const isSelected = answers[question.id] === choice;
+                            const choiceSubmitted = isAnswered && isSelected;
+                            
+                            return (
+                              <Button
+                                key={choiceIndex}
+                                data-testid={`button-choice-${index}-${choiceIndex}`}
+                                variant={isSelected ? "default" : "outline"}
+                                onClick={() => {
+                                  if (!isAnswered && timeLeft > 0) {
+                                    setAnswers({ ...answers, [question.id]: choice });
+                                  }
+                                }}
+                                disabled={isAnswered || timeLeft === 0}
+                                className={`h-auto min-h-12 py-3 px-4 text-left justify-start whitespace-normal ${
+                                  choiceSubmitted
+                                    ? isCorrect
+                                      ? "bg-green-500 hover:bg-green-500 border-green-500"
+                                      : "bg-red-500 hover:bg-red-500 border-red-500"
+                                    : ""
+                                }`}
+                              >
+                                <span className="font-medium mr-2">{String.fromCharCode(65 + choiceIndex)}.</span>
+                                {choice}
+                              </Button>
+                            );
+                          })}
                         </div>
-                      )}
-                    </div>
+                        
+                        {!isAnswered && answers[question.id] && (
+                          <Button
+                            data-testid={`button-submit-${index}`}
+                            onClick={() => handleSubmit(question.id)}
+                            disabled={timeLeft === 0}
+                            className="w-full mt-2 font-semibold"
+                          >
+                            Submit Answer
+                          </Button>
+                        )}
+                        
+                        {isAnswered && (
+                          <div className="flex items-center gap-2 mt-2">
+                            {isCorrect ? (
+                              <Check className="w-5 h-5 text-green-500" />
+                            ) : (
+                              <Lock className="w-5 h-5 text-muted-foreground" />
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      /* Text Input Questions */
+                      <div className="flex items-center gap-2">
+                        <Input
+                          data-testid={`input-answer-${index}`}
+                          type="text"
+                          placeholder="Your answer..."
+                          value={answers[question.id] || ""}
+                          onChange={(e) => {
+                            setAnswers({ ...answers, [question.id]: e.target.value });
+                            handleTypingStart(question.id);
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              handleSubmit(question.id);
+                            }
+                          }}
+                          className={`h-12 text-lg flex-1 ${
+                            isAnswered
+                              ? isCorrect
+                                ? "border-2 border-green-500"
+                                : isPartial
+                                ? "border-2 border-yellow-500"
+                                : "border-2 border-red-500"
+                              : ""
+                          }`}
+                          disabled={isAnswered || timeLeft === 0}
+                        />
+
+                        {!isAnswered ? (
+                          <Button
+                            data-testid={`button-submit-${index}`}
+                            onClick={() => handleSubmit(question.id)}
+                            disabled={!answers[question.id]?.trim() || timeLeft === 0}
+                            className="px-8 py-3 font-semibold"
+                          >
+                            Submit
+                          </Button>
+                        ) : (
+                          <div className="flex items-center gap-2 px-4">
+                            {isCorrect ? (
+                              <Check className="w-5 h-5 text-green-500" />
+                            ) : (
+                              <Lock className="w-5 h-5 text-muted-foreground" />
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
 
                     {isAnswered && (
                       <div className="space-y-2">

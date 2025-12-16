@@ -1,9 +1,19 @@
 import OpenAI from "openai";
-import type { Question, CurrentEventsSubtopic } from "@shared/schema";
+import type { Question, CurrentEventsSubtopic, QuestionType } from "@shared/schema";
 import { CURRENT_EVENTS_SUBTOPICS } from "@shared/schema";
 import { randomUUID } from "crypto";
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+
+// Shuffle array using Fisher-Yates algorithm
+function shuffleArray<T>(array: T[]): T[] {
+  const shuffled = [...array];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled;
+}
 
 const usedQuestionHashes = new Set<string>();
 const MAX_USED_QUESTIONS = 500;
@@ -185,6 +195,7 @@ CRITICAL REQUIREMENTS:
 4. Questions should cover ${categoryContext}
 5. DO NOT make up facts - only use information from the provided content
 6. Each question must be clearly answerable from the content
+7. Include 3 plausible but WRONG answers for multiple choice questions
 
 Session ID: ${randomSeed}
 
@@ -202,7 +213,8 @@ Return ONLY a valid JSON array with exactly 5 objects:
     "question": "Which team won [specific game/event]?",
     "correctAnswer": "TeamName",
     "fullAnswer": "The TeamName won the championship",
-    "explanation": "Brief interesting fact about this event"
+    "explanation": "Brief interesting fact about this event",
+    "wrongAnswers": ["Wrong1", "Wrong2", "Wrong3"]
   }
 ]
 
@@ -230,17 +242,38 @@ Important: Return ONLY the JSON array, no other text.`;
     }
 
     const questions: Question[] = [];
+    let questionIndex = 0;
     
     for (const q of parsed) {
       if (!isQuestionUsed(q.question)) {
         addUsedQuestion(q.question);
-        questions.push({
-          id: randomUUID(),
-          question: q.question,
-          correctAnswer: q.correctAnswer,
-          fullAnswer: q.fullAnswer || q.correctAnswer,
-          explanation: q.explanation,
-        });
+        
+        // First 3 questions are multiple choice, last 2 are text
+        const isMultipleChoice = questionIndex < 3;
+        const wrongAnswers = q.wrongAnswers || [];
+        
+        if (isMultipleChoice && wrongAnswers.length >= 3) {
+          const allChoices = shuffleArray([q.correctAnswer, ...wrongAnswers.slice(0, 3)]);
+          questions.push({
+            id: randomUUID(),
+            question: q.question,
+            correctAnswer: q.correctAnswer,
+            fullAnswer: q.fullAnswer || q.correctAnswer,
+            explanation: q.explanation,
+            type: "multiple_choice" as QuestionType,
+            choices: allChoices,
+          });
+        } else {
+          questions.push({
+            id: randomUUID(),
+            question: q.question,
+            correctAnswer: q.correctAnswer,
+            fullAnswer: q.fullAnswer || q.correctAnswer,
+            explanation: q.explanation,
+            type: "text" as QuestionType,
+          });
+        }
+        questionIndex++;
       }
     }
     

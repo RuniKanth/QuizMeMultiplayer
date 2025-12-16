@@ -64,20 +64,42 @@ function decodeHTMLEntities(text: string): string {
 
 // No longer extract single-word - we keep the full verified answer from OpenTDB
 
+// Shuffle array using Fisher-Yates algorithm
+function shuffleArray<T>(array: T[]): T[] {
+  const shuffled = [...array];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled;
+}
+
 /**
  * Fetch verified trivia questions from Open Trivia Database
  * @param topics - Array of topic strings
  * @param count - Number of questions to fetch (default: 5)
- * @returns Array of questions with correct answers
+ * @returns Array of questions with correct answers and choices for multiple choice
  */
 export async function fetchTriviaQuestions(
   topics: string[],
   count: number = 5
-): Promise<Array<{ question: string; correctAnswer: string; fullAnswer: string }>> {
+): Promise<Array<{ 
+  question: string; 
+  correctAnswer: string; 
+  fullAnswer: string; 
+  type: "multiple_choice" | "text";
+  choices?: string[];
+}>> {
   try {
     console.log(`[OpenTriviaDB] Fetching ${count} questions for topics:`, topics);
     
-    const questions: Array<{ question: string; correctAnswer: string; fullAnswer: string }> = [];
+    const questions: Array<{ 
+      question: string; 
+      correctAnswer: string; 
+      fullAnswer: string;
+      type: "multiple_choice" | "text";
+      choices?: string[];
+    }> = [];
     const questionsPerTopic = Math.ceil(count / topics.length);
     
     // Fetch questions for each topic
@@ -108,16 +130,33 @@ export async function fetchTriviaQuestions(
         continue;
       }
       
-      // Process questions
+      // Process questions - 3 out of 5 will be multiple choice
       for (const q of data.results) {
         const decodedQuestion = decodeHTMLEntities(q.question);
         const correctAnswer = decodeHTMLEntities(q.correct_answer);
+        const incorrectAnswers = q.incorrect_answers.map(decodeHTMLEntities);
         
-        questions.push({
-          question: decodedQuestion,
-          correctAnswer: correctAnswer, // Keep full verified answer from OpenTDB
-          fullAnswer: correctAnswer,    // Same as correctAnswer for consistency
-        });
+        // Determine if this should be multiple choice (roughly 60% = 3 out of 5)
+        const isMultipleChoice = questions.length % 5 < 3; // First 3 of every 5 are multiple choice
+        
+        if (isMultipleChoice) {
+          // Shuffle all choices together
+          const allChoices = shuffleArray([correctAnswer, ...incorrectAnswers]);
+          questions.push({
+            question: decodedQuestion,
+            correctAnswer: correctAnswer,
+            fullAnswer: correctAnswer,
+            type: "multiple_choice",
+            choices: allChoices,
+          });
+        } else {
+          questions.push({
+            question: decodedQuestion,
+            correctAnswer: correctAnswer,
+            fullAnswer: correctAnswer,
+            type: "text",
+          });
+        }
         
         if (questions.length >= count) {
           break;
@@ -149,12 +188,28 @@ export async function fetchTriviaQuestions(
         for (const q of data.results) {
           const decodedQuestion = decodeHTMLEntities(q.question);
           const correctAnswer = decodeHTMLEntities(q.correct_answer);
+          const incorrectAnswers = q.incorrect_answers.map(decodeHTMLEntities);
           
-          questions.push({
-            question: decodedQuestion,
-            correctAnswer: correctAnswer, // Keep full verified answer from OpenTDB
-            fullAnswer: correctAnswer,    // Same as correctAnswer for consistency
-          });
+          // Continue the pattern - determine based on current length
+          const isMultipleChoice = questions.length % 5 < 3;
+          
+          if (isMultipleChoice) {
+            const allChoices = shuffleArray([correctAnswer, ...incorrectAnswers]);
+            questions.push({
+              question: decodedQuestion,
+              correctAnswer: correctAnswer,
+              fullAnswer: correctAnswer,
+              type: "multiple_choice",
+              choices: allChoices,
+            });
+          } else {
+            questions.push({
+              question: decodedQuestion,
+              correctAnswer: correctAnswer,
+              fullAnswer: correctAnswer,
+              type: "text",
+            });
+          }
         }
       }
     }

@@ -1,8 +1,18 @@
 import OpenAI from "openai";
-import type { Question } from "@shared/schema";
+import type { Question, QuestionType } from "@shared/schema";
 import { randomUUID } from "crypto";
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+
+// Shuffle array using Fisher-Yates algorithm
+function shuffleArray<T>(array: T[]): T[] {
+  const shuffled = [...array];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled;
+}
 
 interface ScrapedContent {
   title: string;
@@ -341,6 +351,7 @@ Generate 5 trivia questions about this company/website. Each question should:
 3. Have a single-word or very short answer (1-3 words max)
 4. Be interesting and engaging
 5. Have a definitively correct answer based on the content
+6. Include 3 plausible but WRONG answers for multiple choice questions
 
 Return ONLY a valid JSON array with exactly 5 objects in this format:
 [
@@ -348,6 +359,7 @@ Return ONLY a valid JSON array with exactly 5 objects in this format:
     "question": "What is [Company]'s main product?",
     "correctAnswer": "Answer",
     "fullAnswer": "Full Answer if needed",
+    "wrongAnswers": ["Wrong1", "Wrong2", "Wrong3"],
     "sourceSection": "Which section this came from"
   }
 ]
@@ -375,12 +387,31 @@ Important: Return ONLY the JSON array, no other text.`;
       throw new Error("Invalid response format - expected array of 5 questions");
     }
 
-    const questions: Question[] = parsed.map((q: any) => ({
-      id: randomUUID(),
-      question: q.question,
-      correctAnswer: q.correctAnswer,
-      fullAnswer: q.fullAnswer || q.correctAnswer,
-    }));
+    const questions: Question[] = parsed.map((q: any, index: number) => {
+      // First 3 questions (indices 0,1,2) are multiple choice, last 2 are text
+      const isMultipleChoice = index < 3;
+      const wrongAnswers = q.wrongAnswers || [];
+      
+      if (isMultipleChoice && wrongAnswers.length >= 3) {
+        const allChoices = shuffleArray([q.correctAnswer, ...wrongAnswers.slice(0, 3)]);
+        return {
+          id: randomUUID(),
+          question: q.question,
+          correctAnswer: q.correctAnswer,
+          fullAnswer: q.fullAnswer || q.correctAnswer,
+          type: "multiple_choice" as QuestionType,
+          choices: allChoices,
+        };
+      } else {
+        return {
+          id: randomUUID(),
+          question: q.question,
+          correctAnswer: q.correctAnswer,
+          fullAnswer: q.fullAnswer || q.correctAnswer,
+          type: "text" as QuestionType,
+        };
+      }
+    });
 
     console.log(`[ScrapeService] Generated ${questions.length} questions from multi-page content`);
     return questions;
@@ -422,13 +453,15 @@ Generate 5 trivia questions about this company/website. Each question should:
 2. Have a single-word or very short answer (1-3 words max)
 3. Be interesting and engaging
 4. Have a definitively correct answer based on the content
+5. Include 3 plausible but WRONG answers for multiple choice questions
 
 Return ONLY a valid JSON array with exactly 5 objects in this format:
 [
   {
     "question": "What is [Company]'s main product?",
     "correctAnswer": "Answer",
-    "fullAnswer": "Full Answer if needed"
+    "fullAnswer": "Full Answer if needed",
+    "wrongAnswers": ["Wrong1", "Wrong2", "Wrong3"]
   }
 ]
 
@@ -455,12 +488,31 @@ Important: Return ONLY the JSON array, no other text.`;
       throw new Error("Invalid response format - expected array of 5 questions");
     }
 
-    const questions: Question[] = parsed.map((q: any, index: number) => ({
-      id: randomUUID(),
-      question: q.question,
-      correctAnswer: q.correctAnswer,
-      fullAnswer: q.fullAnswer || q.correctAnswer,
-    }));
+    const questions: Question[] = parsed.map((q: any, index: number) => {
+      // First 3 questions are multiple choice, last 2 are text
+      const isMultipleChoice = index < 3;
+      const wrongAnswers = q.wrongAnswers || [];
+      
+      if (isMultipleChoice && wrongAnswers.length >= 3) {
+        const allChoices = shuffleArray([q.correctAnswer, ...wrongAnswers.slice(0, 3)]);
+        return {
+          id: randomUUID(),
+          question: q.question,
+          correctAnswer: q.correctAnswer,
+          fullAnswer: q.fullAnswer || q.correctAnswer,
+          type: "multiple_choice" as QuestionType,
+          choices: allChoices,
+        };
+      } else {
+        return {
+          id: randomUUID(),
+          question: q.question,
+          correctAnswer: q.correctAnswer,
+          fullAnswer: q.fullAnswer || q.correctAnswer,
+          type: "text" as QuestionType,
+        };
+      }
+    });
 
     console.log(`[ScrapeService] Generated ${questions.length} questions successfully`);
     return questions;

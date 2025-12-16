@@ -60,6 +60,9 @@ export type Player = z.infer<typeof playerSchema>;
 export const insertPlayerSchema = playerSchema.omit({ id: true, score: true, answers: true });
 export type InsertPlayer = z.infer<typeof insertPlayerSchema>;
 
+// Question Type for multiple choice vs text input
+export type QuestionType = "multiple_choice" | "text";
+
 // Question Schema (enhanced with AI features)
 export const questionSchema = z.object({
   id: z.string(),
@@ -67,6 +70,8 @@ export const questionSchema = z.object({
   correctAnswer: z.string(),
   fullAnswer: z.string().optional(), // Full answer for AI to reference (e.g., "Central Processing Unit" vs "Central")
   explanation: z.string().optional(), // AI-generated fun fact/explanation
+  type: z.enum(["multiple_choice", "text"]).default("text"), // Question type: multiple choice or text input
+  choices: z.array(z.string()).optional(), // Array of choices for multiple choice questions (includes correct answer)
 });
 
 export type Question = z.infer<typeof questionSchema>;
