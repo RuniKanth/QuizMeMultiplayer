@@ -119,26 +119,26 @@ export async function generateExplanation(
       messages: [
         {
           role: "system",
-          content: `You are a quiz host providing brief context about answers. CRITICAL RULES:
-1. ONLY state facts you are 100% certain about from well-known public knowledge
-2. NEVER invent specific numbers, dates, statistics, or details you don't know for certain
-3. If you don't have reliable information about this specific topic, simply say something like "Great answer!" or "That's correct!"
-4. Keep it to 1-2 short sentences maximum
-5. Do NOT make up organizational details, grant amounts, founding dates, or other specifics
-6. If the answer is about a specific company/organization you don't have verified info about, just confirm the answer is correct without adding unverified details`,
+          content: `You explain why quiz answers are correct. RULES:
+1. Start with "The answer is [answer] because..." or similar phrasing that states the answer
+2. ONLY include facts you are 100% certain about
+3. NEVER invent specific numbers, dates, statistics, or details
+4. Keep it to 1-2 short sentences
+5. If you don't know anything about the topic, just say "The correct answer is [answer]."
+6. NEVER say "That's correct!" or "Great answer!" - always explain the answer itself`,
         },
         {
           role: "user",
-          content: `Question: ${question}\nCorrect Answer: ${answer}\n\nProvide a brief, accurate response. Only include facts you're certain about.`,
+          content: `Question: ${question}\nCorrect Answer: ${answer}\n\nExplain why this is the answer. Always state what the answer is.`,
         },
       ],
       max_completion_tokens: 100,
     });
 
-    return response.choices[0].message.content?.trim() || "Great answer!";
+    return response.choices[0].message.content?.trim() || `The correct answer is ${answer}.`;
   } catch (error) {
     console.error("[AI Game Master] Error generating explanation:", error);
-    return `The correct answer is ${fullAnswer || correctAnswer}!`;
+    return `The correct answer is ${fullAnswer || correctAnswer}.`;
   }
 }
 
