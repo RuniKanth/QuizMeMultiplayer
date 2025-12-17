@@ -59,7 +59,7 @@ export function Lobby({ players, currentPlayerId, onJoin, onStartGame, isConnect
             Where Teams Get Smarter Together
           </p>
           <p className="text-muted-foreground text-xs md:text-sm">
-            Real-time multiplayer quiz game powered by AI
+            Real-time multiplayer trivia game powered by AI
           </p>
           
           <p className="text-muted-foreground text-xs mt-1" data-testid="text-game-mode">
