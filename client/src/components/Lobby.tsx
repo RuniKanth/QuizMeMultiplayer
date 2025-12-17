@@ -52,10 +52,13 @@ export function Lobby({ players, currentPlayerId, onJoin, onStartGame, isConnect
         </div>
 
         <div className="text-center mb-6">
-          <h1 className="font-display text-4xl md:text-5xl font-bold text-foreground mb-2">
+          <h1 className="font-display text-4xl md:text-5xl font-bold text-foreground mb-1">
             QuizMe
           </h1>
-          <p className="text-muted-foreground text-sm md:text-base">
+          <p className="text-primary font-medium text-base md:text-lg mb-1">
+            Where Teams Get Smarter Together
+          </p>
+          <p className="text-muted-foreground text-xs md:text-sm">
             Real-time multiplayer quiz game powered by AI
           </p>
           
