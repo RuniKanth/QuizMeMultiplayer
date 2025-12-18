@@ -11,6 +11,7 @@ export class QuestionPacketStore {
   private cache = new Map<string, QuestionPacket>();
   private readonly MAX_AGE_MS = 30 * 60 * 1000; // 30 minutes
   private readonly TTL_MS = 5 * 60 * 60 * 1000; // 5 hours
+  private lastUsedKey: string | null = null; // Track last used packet to avoid repeats
 
   // Create cache key from sorted topics
   private getCacheKey(topics: string[]): string {
@@ -93,21 +94,31 @@ export class QuestionPacketStore {
     return aiPackets.map(p => p.topics);
   }
 
-  // Get a random fresh AI packet
+  // Get a random fresh AI packet (excludes last used packet to ensure variety on "play again")
   getRandomAIPacket(): QuestionPacket | null {
-    const aiPackets = Array.from(this.cache.values())
-      .filter(p => p.source === "ai" && this.isValid(p));
+    const aiPackets = Array.from(this.cache.entries())
+      .filter(([_, p]) => p.source === "ai" && this.isValid(p));
     
     if (aiPackets.length === 0) {
       return null;
     }
 
     // Prefer fresh packets, but allow stale if no fresh available
-    const freshPackets = aiPackets.filter(p => this.isFresh(p));
-    const packetsToChooseFrom = freshPackets.length > 0 ? freshPackets : aiPackets;
+    const freshPackets = aiPackets.filter(([_, p]) => this.isFresh(p));
+    let packetsToChooseFrom = freshPackets.length > 0 ? freshPackets : aiPackets;
+    
+    // Exclude last used packet if we have more than one option
+    if (packetsToChooseFrom.length > 1 && this.lastUsedKey) {
+      packetsToChooseFrom = packetsToChooseFrom.filter(([key, _]) => key !== this.lastUsedKey);
+    }
     
     const randomIndex = Math.floor(Math.random() * packetsToChooseFrom.length);
-    return packetsToChooseFrom[randomIndex];
+    const [selectedKey, selectedPacket] = packetsToChooseFrom[randomIndex];
+    
+    // Track this packet as last used
+    this.lastUsedKey = selectedKey;
+    
+    return selectedPacket;
   }
 
   // Get any random packet (AI preferred, fallback if needed)
