@@ -201,10 +201,13 @@ export class BackgroundWorker {
     }
   }
 
-  // Select random topics
+  // Select random topics - always includes "Current Events" (at least 20% of questions)
   private selectRandomTopics(count: number): string[] {
-    const shuffled = [...TOPICS].sort(() => Math.random() - 0.5);
-    return shuffled.slice(0, count);
+    // Always include Current Events to ensure at least 20% of questions are from it
+    const otherTopics = TOPICS.filter(t => t !== "Current Events");
+    const shuffled = [...otherTopics].sort(() => Math.random() - 0.5);
+    // Current Events + (count-1) random other topics
+    return ["Current Events", ...shuffled.slice(0, count - 1)];
   }
 
   // Get cache stats
