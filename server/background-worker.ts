@@ -109,6 +109,8 @@ export class BackgroundWorker {
           question: q.question,
           correctAnswer: q.correctAnswer,
           fullAnswer: q.fullAnswer,
+          type: q.type,
+          choices: q.choices,
         }));
         
         questions.push(...triviaQuestions);
@@ -127,6 +129,8 @@ export class BackgroundWorker {
             question: q.question,
             correctAnswer: q.correctAnswer,
             fullAnswer: q.fullAnswer,
+            type: q.type,
+            choices: q.choices,
           })));
         } catch (e) {
           console.error("[BackgroundWorker] Fallback fetch failed:", e);
@@ -145,6 +149,7 @@ export class BackgroundWorker {
         id: uuidv4(),
         question: q.question,
         correctAnswer: q.correctAnswer,
+        type: "text" as const,
       }));
       
       this.questionCache.store(topics, questions, "fallback");
