@@ -40,7 +40,7 @@ export function Lobby({ players, currentPlayerId, onJoin, onStartGame, isConnect
   return (
     <div className="min-h-screen bg-background flex flex-col">
       {/* Top bar with Admin button */}
-      <div className="flex items-center justify-end p-3 md:p-4">
+      <div className="flex items-center justify-end px-3 py-2">
         <Button
           variant="outline"
           size="sm"
@@ -52,18 +52,18 @@ export function Lobby({ players, currentPlayerId, onJoin, onStartGame, isConnect
         </Button>
       </div>
 
-      {/* Main content - centered vertically */}
-      <div className="flex-1 flex flex-col justify-center px-4 pb-6">
+      {/* Main content - pushed toward top */}
+      <div className="flex-1 flex flex-col justify-start px-4 pt-2 pb-4">
         <div className="w-full max-w-6xl mx-auto">
           {/* Logo and tagline */}
-          <div className="text-center mb-4">
+          <div className="text-center mb-3">
             <img 
               src={quizMeLogo} 
               alt="QuizMe - Where Teams Get Smarter Together" 
-              className="mx-auto w-36 md:w-48 lg:w-56 h-auto"
+              className="mx-auto w-32 md:w-44 lg:w-52 h-auto"
               data-testid="img-logo"
             />
-            <p className="text-muted-foreground text-xs mt-1" data-testid="text-game-mode">
+            <p className="text-muted-foreground text-xs" data-testid="text-game-mode">
               {gameMode === "screen_scrape" ? (
                 <>Custom game from {adminSettings?.scrapeCompanyName || "a custom source"}</>
               ) : (
