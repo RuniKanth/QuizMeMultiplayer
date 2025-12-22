@@ -24,6 +24,15 @@ Preferred communication style: Simple, everyday language.
 - **Auth Protected**: Requires admin token in Authorization header
 - **REST API Endpoint**: `POST /api/admin/reset` - Disconnect all players and reset to lobby
 
+### Company IQ URL Validation Feature
+- **Live URL Check**: When entering a website URL in Company IQ mode, the system automatically validates if the site allows screen scraping
+- **Visual Indicators**: 
+  - Loading spinner while checking
+  - Green checkmark with "Website allows screen scrape requests" if accessible
+  - Red X with specific error message if blocked (403, 401, 404, timeout, etc.)
+- **Debounced Check**: Validates 500ms after user stops typing to avoid excessive requests
+- **REST API Endpoint**: `POST /api/admin/scrape-check` - Test website accessibility before game starts
+
 ### Previous Changes (December 16, 2025)
 
 ### Configurable Question Count Feature
