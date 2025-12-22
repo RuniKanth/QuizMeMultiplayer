@@ -15,6 +15,7 @@ import { Settings, Users, Globe, BookOpen, Loader2, RefreshCw, Lock, LogOut, Mon
 import type { AdminSettings, Question, Player, GamePhase, WSServerMessage } from "@shared/schema";
 import { Badge } from "@/components/ui/badge";
 import { Footer } from "@/components/Footer";
+import quizmeLogo from "@assets/QuizMe_LOGO_1766369338050.png";
 
 // Typing indicator animation
 function TypingIndicator() {
@@ -303,8 +304,14 @@ function LoginForm({ onLogin }: { onLogin: () => void }) {
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <div className="mx-auto w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center mb-4">
-            <Lock className="h-6 w-6 text-primary" />
+          <div className="flex flex-col items-center mb-4">
+            <img 
+              src={quizmeLogo} 
+              alt="QuizMe" 
+              className="w-36 h-auto mb-2"
+              data-testid="img-admin-logo"
+            />
+            <Lock className="h-4 w-4 text-muted-foreground" />
           </div>
           <CardTitle className="text-2xl font-bold font-['Space_Grotesk']">Admin Login</CardTitle>
           <CardDescription>Enter your credentials to access the admin console</CardDescription>
@@ -588,9 +595,20 @@ function AdminConsole({ onLogout }: { onLogout: () => void }) {
     <div className="min-h-screen bg-background">
       <div className="max-w-4xl mx-auto p-6 space-y-6">
         <div className="flex items-center justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight font-['Space_Grotesk']">Admin Console</h1>
-            <p className="text-muted-foreground">Configure game settings for all players</p>
+          <div className="flex items-center gap-4">
+            <img 
+              src={quizmeLogo} 
+              alt="QuizMe" 
+              className="w-28 h-auto hidden sm:block"
+              data-testid="img-console-logo"
+            />
+            <div>
+              <h1 className="text-3xl font-bold tracking-tight font-['Space_Grotesk'] flex items-center gap-2">
+                Admin Console
+                <Lock className="h-5 w-5 text-muted-foreground" />
+              </h1>
+              <p className="text-muted-foreground">Configure game settings for all players</p>
+            </div>
           </div>
           <div className="flex items-center gap-2">
             <Button
