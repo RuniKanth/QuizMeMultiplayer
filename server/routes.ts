@@ -32,6 +32,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Screen scrape question cache for instant game start
   let scrapeCache: { url: string; companyName: string; questionCount: number; questions: Question[]; generatedAt: number } | null = null;
+  let scrapeCachePending: Promise<void> | null = null; // Track pending pre-cache
   
   // Normalize company name for consistent comparison
   const normalizeCompanyName = (name?: string): string => (name || "").trim().toLowerCase();
@@ -46,6 +47,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log(`[QuizMe] Pre-cached ${questions.length} questions successfully`);
     } catch (error) {
       console.error("[QuizMe] Pre-cache failed:", error);
+    } finally {
+      scrapeCachePending = null;
     }
   };
 
@@ -81,7 +84,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Pre-cache screen scrape questions when settings are saved
       // Always regenerate on save to ensure fresh questions reflect all settings
       if (updatedSettings.gameMode === "screen_scrape" && updatedSettings.scrapeUrl) {
-        preCacheScrapeQuestions(updatedSettings.scrapeUrl, updatedSettings.scrapeCompanyName);
+        scrapeCachePending = preCacheScrapeQuestions(updatedSettings.scrapeUrl, updatedSettings.scrapeCompanyName);
       }
       
       // Broadcast to all connected clients
@@ -273,6 +276,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
         
         selectedTopics = [scrapeConfig.companyName || "Company Quiz"];
+        
+        // Wait for pending pre-cache if one is in progress
+        if (scrapeCachePending) {
+          console.log(`[QuizMe] Waiting for pending pre-cache to complete...`);
+          await scrapeCachePending;
+          console.log(`[QuizMe] Pre-cache completed, starting game`);
+        }
         
         // Use cached questions if available, settings match, and recent (within 10 minutes)
         const questionCount = gameManager.getQuestionCount();
