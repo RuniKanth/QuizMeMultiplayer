@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Sparkles } from "lucide-react";
+import quizMeLogo from "@assets/QM-pro_1766377683526.png";
 
 interface TopicRevealProps {
   topics: string[];
@@ -23,11 +24,20 @@ export function TopicReveal({ topics, countdownStartTime }: TopicRevealProps) {
   }, [countdownStartTime]);
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-4">
-      <div className="w-full max-w-6xl mx-auto text-center">
-        <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-primary/10 mb-6">
-          <Sparkles className="w-10 h-10 text-primary" />
-        </div>
+    <div className="min-h-screen bg-background flex flex-col p-4">
+      <div className="flex justify-center py-4">
+        <img 
+          src={quizMeLogo} 
+          alt="QuizMe Pro" 
+          className="h-12 w-auto"
+          data-testid="img-logo-gameplay"
+        />
+      </div>
+      <div className="flex-1 flex items-center justify-center">
+        <div className="w-full max-w-6xl mx-auto text-center">
+          <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-primary/10 mb-6">
+            <Sparkles className="w-10 h-10 text-primary" />
+          </div>
         
         <h1
           data-testid="text-topic-announcement"
@@ -91,6 +101,7 @@ export function TopicReveal({ topics, countdownStartTime }: TopicRevealProps) {
             }
           }
         `}</style>
+        </div>
       </div>
     </div>
   );

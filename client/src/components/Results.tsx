@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Trophy, Medal, Award, Check, X } from "lucide-react";
 import type { Player } from "@shared/schema";
+import quizMeLogo from "@assets/QM-pro_1766377683526.png";
 
 interface ResultsProps {
   players: Player[];
@@ -30,12 +31,21 @@ export function Results({ players, winners, questions, onPlayAgain, postGameInsi
   };
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-4">
-      <div className="w-full max-w-2xl mx-auto text-center">
-        <div className="mb-8">
-          <div className="inline-flex items-center justify-center w-24 h-24 rounded-full bg-primary/10 mb-6">
-            <Trophy className="w-12 h-12 text-primary" />
-          </div>
+    <div className="min-h-screen bg-background flex flex-col p-4">
+      <div className="flex justify-center py-4">
+        <img 
+          src={quizMeLogo} 
+          alt="QuizMe Pro" 
+          className="h-12 w-auto"
+          data-testid="img-logo-results"
+        />
+      </div>
+      <div className="flex-1 flex items-center justify-center">
+        <div className="w-full max-w-2xl mx-auto text-center">
+          <div className="mb-8">
+            <div className="inline-flex items-center justify-center w-24 h-24 rounded-full bg-primary/10 mb-6">
+              <Trophy className="w-12 h-12 text-primary" />
+            </div>
           
           <h1
             data-testid="text-winner-title"
@@ -184,6 +194,7 @@ export function Results({ players, winners, questions, onPlayAgain, postGameInsi
             }
           }
         `}</style>
+        </div>
       </div>
     </div>
   );

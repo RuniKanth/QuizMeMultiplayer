@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Check, X, Clock, Trophy } from "lucide-react";
 import type { Player, Question } from "@shared/schema";
+import quizMeLogo from "@assets/QM-pro_1766377683526.png";
 
 interface QuizQuestion {
   id: string;
@@ -120,9 +121,26 @@ export function Quiz({
 
   return (
     <div className="min-h-screen bg-background p-4 md:p-6">
+      {/* Logo - Fixed top center */}
+      <div className="fixed top-4 left-1/2 -translate-x-1/2 z-20 hidden md:block">
+        <img 
+          src={quizMeLogo} 
+          alt="QuizMe Pro" 
+          className="h-10 w-auto"
+          data-testid="img-logo-quiz"
+        />
+      </div>
+      
       {/* Mobile Header - Compact horizontal layout */}
       <div className="md:hidden fixed top-0 left-0 right-0 z-10 bg-background/95 backdrop-blur-sm border-b p-3">
         <div className="flex items-center justify-between gap-2">
+          {/* Logo - Mobile */}
+          <img 
+            src={quizMeLogo} 
+            alt="QuizMe Pro" 
+            className="h-6 w-auto"
+            data-testid="img-logo-quiz-mobile"
+          />
           {/* Timer */}
           <div className="flex items-center gap-2">
             <Clock className={`w-4 h-4 ${isUrgent ? "text-destructive" : "text-primary"}`} />
