@@ -15,7 +15,7 @@ import { Settings, Users, Globe, BookOpen, Loader2, RefreshCw, Lock, LogOut, Mon
 import type { AdminSettings, Question, Player, GamePhase, WSServerMessage } from "@shared/schema";
 import { Badge } from "@/components/ui/badge";
 import { Footer } from "@/components/Footer";
-import quizmeLogo from "@assets/QuizMe_LOGO_1766369338050.png";
+import quizmeLogo from "@assets/QM-pro_1766377683526.png";
 
 // Typing indicator animation
 function TypingIndicator() {

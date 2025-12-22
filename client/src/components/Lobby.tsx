@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Users, Loader2, Settings } from "lucide-react";
 import type { Player, AdminSettings } from "@shared/schema";
-import quizMeLogo from "@assets/QuizMe_LOGO_1766369338050.png";
+import quizMeLogo from "@assets/QM-pro_1766377683526.png";
 
 interface LobbyProps {
   players: Player[];
