@@ -241,7 +241,7 @@ export default function Home() {
         );
 
       case "topic_reveal":
-        return <TopicReveal topics={gameState.selectedTopics} countdownStartTime={null} />;
+        return <TopicReveal topics={gameState.selectedTopics} countdownStartTime={gameState.countdownStartTime} />;
 
       case "countdown":
         // Show topics with countdown timer
