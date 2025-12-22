@@ -120,8 +120,42 @@ export function Quiz({
 
   return (
     <div className="min-h-screen bg-background p-4 md:p-6">
-      {/* Timer - Fixed top-left */}
-      <div className="fixed top-4 left-4 z-10">
+      {/* Mobile Header - Compact horizontal layout */}
+      <div className="md:hidden fixed top-0 left-0 right-0 z-10 bg-background/95 backdrop-blur-sm border-b p-3">
+        <div className="flex items-center justify-between gap-2">
+          {/* Timer */}
+          <div className="flex items-center gap-2">
+            <Clock className={`w-4 h-4 ${isUrgent ? "text-destructive" : "text-primary"}`} />
+            <span
+              data-testid="text-timer-mobile"
+              className={`text-2xl font-bold tabular-nums ${
+                isUrgent ? "text-destructive" : "text-foreground"
+              }`}
+            >
+              {formatTime(timeLeft)}
+            </span>
+          </div>
+          {/* Compact Scoreboard */}
+          <div className="flex items-center gap-2 overflow-x-auto">
+            {sortedPlayers.map((player, idx) => (
+              <div
+                key={player.id}
+                data-testid={`score-mobile-${player.id}`}
+                className={`flex items-center gap-1 px-2 py-1 rounded-full text-xs ${
+                  player.id === currentPlayerId ? "bg-primary/10 text-primary" : "bg-muted"
+                }`}
+              >
+                {idx === 0 && <Trophy className="w-3 h-3" />}
+                <span className="font-medium truncate max-w-[60px]">{player.name}</span>
+                <span className="font-bold">{player.score}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Desktop Timer - Fixed top-left */}
+      <div className="hidden md:block fixed top-4 left-4 z-10">
         <Card className="p-4">
           <div className="flex items-center gap-2">
             <Clock className={`w-5 h-5 ${isUrgent ? "text-destructive" : "text-primary"}`} />
@@ -137,8 +171,8 @@ export function Quiz({
         </Card>
       </div>
 
-      {/* Scoreboard - Fixed top-right */}
-      <div className="fixed top-4 right-4 z-10">
+      {/* Desktop Scoreboard - Fixed top-right */}
+      <div className="hidden md:block fixed top-4 right-4 z-10">
         <Card className="p-4 min-w-[200px]">
           <div className="flex items-center gap-2 mb-3 pb-2 border-b">
             <Trophy className="w-4 h-4 text-primary" />
@@ -172,7 +206,7 @@ export function Quiz({
       </div>
 
       {/* Questions - Main content */}
-      <div className="max-w-3xl mx-auto pt-24 pb-8">
+      <div className="max-w-3xl mx-auto pt-16 md:pt-24 pb-8">
         <div className="space-y-6">
           {questions.map((question, index) => {
             const isAnswered = answeredQuestions.has(question.id);
