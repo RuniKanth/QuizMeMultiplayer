@@ -524,7 +524,7 @@ function AdminConsole({ onLogout }: { onLogout: () => void }) {
     defaultValues: {
       gameMode: "general_knowledge",
       minPlayers: 2,
-      maxPlayers: 4,
+      maxPlayers: 2,
       questionCount: 5,
       scrapeUrl: "",
       scrapeCompanyName: "",

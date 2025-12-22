@@ -15,7 +15,7 @@ export type GameMode = "general_knowledge" | "screen_scrape";
 export const adminSettingsSchema = z.object({
   gameMode: z.enum(["general_knowledge", "screen_scrape"]).default("general_knowledge"),
   minPlayers: z.number().min(1).max(10).default(2),
-  maxPlayers: z.number().min(1).max(20).default(4),
+  maxPlayers: z.number().min(1).max(20).default(2),
   questionCount: z.number().min(5).max(15).default(5),
   scrapeUrl: z.string().url().optional(),
   scrapeCompanyName: z.string().optional(),

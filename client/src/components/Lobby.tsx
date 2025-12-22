@@ -22,7 +22,7 @@ export function Lobby({ players, currentPlayerId, onJoin, onStartGame, isConnect
   const [isJoining, setIsJoining] = useState(false);
   
   const minPlayers = adminSettings?.minPlayers ?? 2;
-  const maxPlayers = adminSettings?.maxPlayers ?? 4;
+  const maxPlayers = adminSettings?.maxPlayers ?? 2;
   const gameMode = adminSettings?.gameMode ?? "general_knowledge";
   
   const hasJoined = currentPlayerId !== null;

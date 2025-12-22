@@ -5,7 +5,7 @@ import { TOPIC_BANK } from "@shared/schema";
 const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
   gameMode: "general_knowledge",
   minPlayers: 2,
-  maxPlayers: 4,
+  maxPlayers: 2,
   questionCount: 5,
 };
 
