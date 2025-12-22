@@ -10,7 +10,21 @@ The application uses WebSocket connections for real-time gameplay synchronizatio
 
 Preferred communication style: Simple, everyday language.
 
-## Recent Changes (December 16, 2025)
+## Recent Changes (December 22, 2025)
+
+### Question Repetition Fix
+- **Increased Page Crawling**: Now scrapes up to 8 additional pages (was 4) plus 6 fallback paths
+- **Question Deduplication**: Tracks up to 500 used questions across games to prevent repetition
+- **Smart Backfill**: If not enough unique questions, backfills with least-recently-used ones
+- **Improved Prompts**: 2 random question styles per generation for more variety, increased max_tokens to 2500
+
+### Admin Reset Game Feature
+- **Reset Button**: Red "Reset Game & Disconnect All Players" button in admin console
+- **Player Disconnection**: Closes all player WebSocket connections with a notification
+- **Auth Protected**: Requires admin token in Authorization header
+- **REST API Endpoint**: `POST /api/admin/reset` - Disconnect all players and reset to lobby
+
+### Previous Changes (December 16, 2025)
 
 ### Configurable Question Count Feature
 - **Admin Console UI**: Added "Number of Questions" input (5-15) in Player Settings card
