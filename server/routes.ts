@@ -8,7 +8,7 @@ import { QuestionPacketStore } from "./question-cache";
 import { BackgroundWorker } from "./background-worker";
 import { generateFallbackQuestions } from "./ai";
 import { evaluateAnswer, generateExplanation, generatePostGameInsights } from "./ai-game-master";
-import { scrapeAndGenerateQuestions } from "./scrape-service";
+import { scrapeAndGenerateQuestions, testScrapeAccess } from "./scrape-service";
 import { v4 as uuidv4 } from "uuid";
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -122,6 +122,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
       playerCount: state.players.length,
       settings: gameManager.getAdminSettings(),
     });
+  });
+
+  // Check if a website allows screen scraping
+  app.post("/api/admin/scrape-check", async (req, res) => {
+    try {
+      const { url } = req.body;
+      
+      if (!url || typeof url !== "string") {
+        return res.status(400).json({ error: "URL is required" });
+      }
+      
+      // Basic URL validation
+      try {
+        new URL(url);
+      } catch {
+        return res.status(400).json({ error: "Invalid URL format" });
+      }
+      
+      const result = await testScrapeAccess(url);
+      
+      if (result.allowed) {
+        res.json({ status: "allowed", httpStatus: result.status });
+      } else {
+        res.json({ status: "blocked", reason: result.reason, httpStatus: result.status });
+      }
+    } catch (error) {
+      console.error("[Admin] Error checking scrape access:", error);
+      res.status(500).json({ error: "Failed to check website access" });
+    }
   });
 
   // Store active admin tokens (simple in-memory auth for this app)

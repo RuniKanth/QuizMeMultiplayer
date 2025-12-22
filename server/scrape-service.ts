@@ -300,6 +300,44 @@ export async function scrapeWebsiteMultiPage(url: string): Promise<ScrapedPage[]
   return pages;
 }
 
+export async function testScrapeAccess(url: string): Promise<{ allowed: boolean; status?: number; reason?: string }> {
+  try {
+    console.log(`[ScrapeService] Testing access to: ${url}`);
+    
+    const response = await fetch(url, {
+      method: 'HEAD', // Use HEAD for faster check
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+      },
+      signal: AbortSignal.timeout(10000),
+    });
+
+    if (response.ok) {
+      console.log(`[ScrapeService] Access allowed for: ${url} (HTTP ${response.status})`);
+      return { allowed: true, status: response.status };
+    }
+
+    console.log(`[ScrapeService] Access blocked for: ${url} (HTTP ${response.status})`);
+    return { 
+      allowed: false, 
+      status: response.status,
+      reason: response.status === 403 
+        ? "Website blocks automated requests (403 Forbidden)" 
+        : response.status === 401 
+          ? "Website requires authentication (401 Unauthorized)"
+          : `HTTP error ${response.status}`
+    };
+  } catch (error) {
+    if (error instanceof Error && error.name === 'AbortError') {
+      console.log(`[ScrapeService] Timeout checking: ${url}`);
+      return { allowed: false, reason: "Request timed out - website may be slow or blocking requests" };
+    }
+    console.log(`[ScrapeService] Error checking ${url}:`, error);
+    return { allowed: false, reason: error instanceof Error ? error.message : "Unknown error" };
+  }
+}
+
 export async function scrapeWebsite(url: string): Promise<ScrapedContent> {
   console.log(`[ScrapeService] Fetching content from: ${url}`);
   
