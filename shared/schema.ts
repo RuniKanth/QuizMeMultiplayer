@@ -43,6 +43,7 @@ export const TOPIC_BANK = [
 export const CURRENT_EVENTS_SUBTOPICS = {
   "Current News": "https://news.google.com",
   "Current Politics": "https://www.msnbc.com",
+  "Current Tech": "https://www.ms.now/",
   "Current Sports": "https://www.espn.com",
   "Current Entertainment": "https://variety.com",
 } as const;
