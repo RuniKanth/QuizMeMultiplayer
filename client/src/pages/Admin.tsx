@@ -784,10 +784,10 @@ function AdminConsole({ onLogout }: { onLogout: () => void }) {
                             <div className="flex-1">
                               <Label htmlFor="screen_scrape" className="text-base font-medium cursor-pointer flex items-center gap-2">
                                 <Globe className="h-4 w-4" />
-                                Screen Scrape
+                                Company IQ
                               </Label>
                               <p className="text-sm text-muted-foreground mt-1">
-                                Generate questions from any website. Perfect for company training, educational content, or custom quizzes.
+                                Generate questions from your company website. Perfect for corporate training, team building, and testing company knowledge.
                               </p>
                             </div>
                           </div>

@@ -65,7 +65,7 @@ export function Lobby({ players, currentPlayerId, onJoin, onStartGame, isConnect
             />
             <p className="text-muted-foreground text-sm" data-testid="text-game-mode">
               {gameMode === "screen_scrape" ? (
-                <>Custom game from {adminSettings?.scrapeCompanyName || "a custom source"}</>
+                <>Company IQ game from {adminSettings?.scrapeCompanyName || "your company"}</>
               ) : (
                 <>General Knowledge mode</>
               )}
