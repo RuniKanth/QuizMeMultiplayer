@@ -7,18 +7,17 @@ export function LogoOption1Desktop({ className = "", size = 200 }: LogoProps) {
   return (
     <svg
       width={size}
-      height={size * 1.3}
-      viewBox="0 0 200 260"
+      height={size * 1.35}
+      viewBox="0 0 200 270"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className={className}
     >
       <circle cx="100" cy="100" r="95" fill="url(#grad1)" stroke="#8B5CF6" strokeWidth="4" />
-      <circle cx="100" cy="100" r="75" fill="transparent" stroke="#C4B5FD" strokeWidth="2" strokeDasharray="8 4" />
-      <text x="100" y="85" textAnchor="middle" fontFamily="Space Grotesk, sans-serif" fontSize="48" fontWeight="700" fill="white">Q</text>
-      <text x="100" y="130" textAnchor="middle" fontFamily="Space Grotesk, sans-serif" fontSize="48" fontWeight="700" fill="white">M</text>
-      <text x="100" y="165" textAnchor="middle" fontFamily="Inter, sans-serif" fontSize="12" fontWeight="500" fill="#C4B5FD">QUIZ ME</text>
-      <text x="100" y="235" textAnchor="middle" fontFamily="Georgia, serif" fontSize="14" fontStyle="italic" fill="#A78BFA">By TechARuni LLC</text>
+      <circle cx="100" cy="100" r="80" fill="transparent" stroke="#C4B5FD" strokeWidth="2" strokeDasharray="8 4" />
+      <text x="100" y="95" textAnchor="middle" fontFamily="Space Grotesk, sans-serif" fontSize="36" fontWeight="700" fill="white">QuizMe</text>
+      <text x="100" y="125" textAnchor="middle" fontFamily="Georgia, serif" fontSize="14" fontStyle="italic" fill="#E9D5FF">trivia that tickles</text>
+      <text x="100" y="245" textAnchor="middle" fontFamily="Georgia, serif" fontSize="14" fontStyle="italic" fill="#A78BFA">By TechARuni LLC</text>
       <defs>
         <linearGradient id="grad1" x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stopColor="#7C3AED" />
@@ -40,8 +39,8 @@ export function LogoOption1Mobile({ className = "", size = 60 }: LogoProps) {
       className={className}
     >
       <circle cx="30" cy="30" r="28" fill="url(#grad1m)" stroke="#8B5CF6" strokeWidth="2" />
-      <text x="30" y="28" textAnchor="middle" fontFamily="Space Grotesk, sans-serif" fontSize="16" fontWeight="700" fill="white">Q</text>
-      <text x="30" y="44" textAnchor="middle" fontFamily="Space Grotesk, sans-serif" fontSize="16" fontWeight="700" fill="white">M</text>
+      <text x="30" y="28" textAnchor="middle" fontFamily="Space Grotesk, sans-serif" fontSize="11" fontWeight="700" fill="white">QuizMe</text>
+      <text x="30" y="40" textAnchor="middle" fontFamily="Georgia, serif" fontSize="6" fontStyle="italic" fill="#E9D5FF">trivia that tickles</text>
       <defs>
         <linearGradient id="grad1m" x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stopColor="#7C3AED" />
@@ -56,21 +55,19 @@ export function LogoOption2Desktop({ className = "", size = 200 }: LogoProps) {
   return (
     <svg
       width={size}
-      height={size * 1.3}
-      viewBox="0 0 200 260"
+      height={size * 1.35}
+      viewBox="0 0 200 270"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className={className}
     >
       <circle cx="100" cy="100" r="95" fill="#1E1B4B" stroke="#F59E0B" strokeWidth="5" />
       <circle cx="100" cy="100" r="80" fill="transparent" stroke="#FBBF24" strokeWidth="3" />
-      <path d="M60 100 Q100 40 140 100 Q100 160 60 100" fill="#F59E0B" opacity="0.3" />
-      <text x="100" y="95" textAnchor="middle" fontFamily="Space Grotesk, sans-serif" fontSize="32" fontWeight="700" fill="#FBBF24">Q</text>
-      <text x="100" y="125" textAnchor="middle" fontFamily="Space Grotesk, sans-serif" fontSize="32" fontWeight="700" fill="#FBBF24">M</text>
-      <text x="100" y="160" textAnchor="middle" fontFamily="Inter, sans-serif" fontSize="11" fontWeight="600" fill="#FCD34D" letterSpacing="3">TRIVIA</text>
-      <circle cx="155" cy="55" r="15" fill="#10B981" />
-      <text x="155" y="60" textAnchor="middle" fontFamily="Inter, sans-serif" fontSize="14" fontWeight="700" fill="white">?</text>
-      <text x="100" y="235" textAnchor="middle" fontFamily="Georgia, serif" fontSize="14" fontStyle="italic" fill="#FBBF24">By TechARuni LLC</text>
+      <text x="100" y="90" textAnchor="middle" fontFamily="Space Grotesk, sans-serif" fontSize="32" fontWeight="700" fill="#FBBF24">QuizMe</text>
+      <text x="100" y="120" textAnchor="middle" fontFamily="Georgia, serif" fontSize="13" fontStyle="italic" fill="#FDE68A">trivia that tickles</text>
+      <circle cx="160" cy="50" r="18" fill="#10B981" />
+      <text x="160" y="56" textAnchor="middle" fontFamily="Inter, sans-serif" fontSize="18" fontWeight="700" fill="white">?</text>
+      <text x="100" y="245" textAnchor="middle" fontFamily="Georgia, serif" fontSize="14" fontStyle="italic" fill="#FBBF24">By TechARuni LLC</text>
     </svg>
   );
 }
@@ -87,10 +84,10 @@ export function LogoOption2Mobile({ className = "", size = 60 }: LogoProps) {
     >
       <circle cx="30" cy="30" r="28" fill="#1E1B4B" stroke="#F59E0B" strokeWidth="2" />
       <circle cx="30" cy="30" r="22" fill="transparent" stroke="#FBBF24" strokeWidth="1.5" />
-      <text x="30" y="28" textAnchor="middle" fontFamily="Space Grotesk, sans-serif" fontSize="14" fontWeight="700" fill="#FBBF24">Q</text>
-      <text x="30" y="42" textAnchor="middle" fontFamily="Space Grotesk, sans-serif" fontSize="14" fontWeight="700" fill="#FBBF24">M</text>
-      <circle cx="45" cy="15" r="8" fill="#10B981" />
-      <text x="45" y="19" textAnchor="middle" fontFamily="Inter, sans-serif" fontSize="10" fontWeight="700" fill="white">?</text>
+      <text x="30" y="28" textAnchor="middle" fontFamily="Space Grotesk, sans-serif" fontSize="10" fontWeight="700" fill="#FBBF24">QuizMe</text>
+      <text x="30" y="40" textAnchor="middle" fontFamily="Georgia, serif" fontSize="5" fontStyle="italic" fill="#FDE68A">trivia that tickles</text>
+      <circle cx="48" cy="14" r="8" fill="#10B981" />
+      <text x="48" y="18" textAnchor="middle" fontFamily="Inter, sans-serif" fontSize="10" fontWeight="700" fill="white">?</text>
     </svg>
   );
 }
@@ -99,23 +96,21 @@ export function LogoOption3Desktop({ className = "", size = 200 }: LogoProps) {
   return (
     <svg
       width={size}
-      height={size * 1.3}
-      viewBox="0 0 200 260"
+      height={size * 1.35}
+      viewBox="0 0 200 270"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className={className}
     >
       <circle cx="100" cy="100" r="95" fill="url(#grad3)" />
-      <circle cx="100" cy="100" r="70" fill="transparent" stroke="white" strokeWidth="3" />
-      <circle cx="100" cy="100" r="60" fill="transparent" stroke="white" strokeWidth="1" strokeOpacity="0.5" />
-      <text x="75" y="110" textAnchor="middle" fontFamily="Space Grotesk, sans-serif" fontSize="50" fontWeight="700" fill="white">Q</text>
-      <text x="125" y="110" textAnchor="middle" fontFamily="Space Grotesk, sans-serif" fontSize="50" fontWeight="700" fill="white">M</text>
-      <path d="M50 145 L150 145" stroke="#34D399" strokeWidth="3" strokeLinecap="round" />
-      <text x="100" y="165" textAnchor="middle" fontFamily="Inter, sans-serif" fontSize="10" fontWeight="500" fill="#A7F3D0" letterSpacing="2">WHERE TEAMS GET SMARTER</text>
-      <path d="M85 60 L100 45 L115 60" stroke="#34D399" strokeWidth="2" strokeLinecap="round" fill="none" />
-      <circle cx="100" cy="35" r="8" fill="#34D399" />
-      <text x="100" y="39" textAnchor="middle" fontFamily="Inter, sans-serif" fontSize="10" fontWeight="700" fill="#064E3B">!</text>
-      <text x="100" y="235" textAnchor="middle" fontFamily="Georgia, serif" fontSize="14" fontStyle="italic" fill="#34D399">By TechARuni LLC</text>
+      <circle cx="100" cy="100" r="78" fill="transparent" stroke="white" strokeWidth="3" />
+      <circle cx="100" cy="100" r="68" fill="transparent" stroke="white" strokeWidth="1" strokeOpacity="0.4" />
+      <text x="100" y="90" textAnchor="middle" fontFamily="Space Grotesk, sans-serif" fontSize="34" fontWeight="700" fill="white">QuizMe</text>
+      <path d="M55 105 L145 105" stroke="#34D399" strokeWidth="2" strokeLinecap="round" />
+      <text x="100" y="125" textAnchor="middle" fontFamily="Georgia, serif" fontSize="12" fontStyle="italic" fill="#A7F3D0">trivia that tickles</text>
+      <circle cx="100" cy="40" r="12" fill="#34D399" />
+      <text x="100" y="45" textAnchor="middle" fontFamily="Inter, sans-serif" fontSize="14" fontWeight="700" fill="#064E3B">?</text>
+      <text x="100" y="245" textAnchor="middle" fontFamily="Georgia, serif" fontSize="14" fontStyle="italic" fill="#34D399">By TechARuni LLC</text>
       <defs>
         <linearGradient id="grad3" x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stopColor="#0F172A" />
@@ -138,11 +133,11 @@ export function LogoOption3Mobile({ className = "", size = 60 }: LogoProps) {
       className={className}
     >
       <circle cx="30" cy="30" r="28" fill="url(#grad3m)" />
-      <circle cx="30" cy="30" r="20" fill="transparent" stroke="white" strokeWidth="1.5" />
-      <text x="22" y="35" textAnchor="middle" fontFamily="Space Grotesk, sans-serif" fontSize="16" fontWeight="700" fill="white">Q</text>
-      <text x="38" y="35" textAnchor="middle" fontFamily="Space Grotesk, sans-serif" fontSize="16" fontWeight="700" fill="white">M</text>
-      <circle cx="30" cy="12" r="5" fill="#34D399" />
-      <text x="30" y="15" textAnchor="middle" fontFamily="Inter, sans-serif" fontSize="7" fontWeight="700" fill="#064E3B">!</text>
+      <circle cx="30" cy="30" r="22" fill="transparent" stroke="white" strokeWidth="1.5" />
+      <text x="30" y="28" textAnchor="middle" fontFamily="Space Grotesk, sans-serif" fontSize="10" fontWeight="700" fill="white">QuizMe</text>
+      <text x="30" y="40" textAnchor="middle" fontFamily="Georgia, serif" fontSize="5" fontStyle="italic" fill="#A7F3D0">trivia that tickles</text>
+      <circle cx="30" cy="10" r="6" fill="#34D399" />
+      <text x="30" y="13" textAnchor="middle" fontFamily="Inter, sans-serif" fontSize="8" fontWeight="700" fill="#064E3B">?</text>
       <defs>
         <linearGradient id="grad3m" x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stopColor="#0F172A" />
