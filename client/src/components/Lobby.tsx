@@ -60,10 +60,10 @@ export function Lobby({ players, currentPlayerId, onJoin, onStartGame, isConnect
             <img 
               src={quizMeLogo} 
               alt="QuizMe - Where Teams Get Smarter Together" 
-              className="mx-auto w-32 md:w-44 lg:w-52 h-auto"
+              className="mx-auto w-40 md:w-52 lg:w-60 h-auto"
               data-testid="img-logo"
             />
-            <p className="text-muted-foreground text-xs" data-testid="text-game-mode">
+            <p className="text-muted-foreground text-sm" data-testid="text-game-mode">
               {gameMode === "screen_scrape" ? (
                 <>Custom game from {adminSettings?.scrapeCompanyName || "a custom source"}</>
               ) : (

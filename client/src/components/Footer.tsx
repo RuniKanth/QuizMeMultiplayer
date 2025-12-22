@@ -23,7 +23,7 @@ export function Footer() {
               className="text-muted-foreground hover:text-foreground transition-colors duration-200"
               data-testid={`social-link-${label.toLowerCase().replace(/[^a-z]/g, "")}`}
             >
-              <Icon className="w-5 h-5" />
+              <Icon className="w-4 h-4" />
             </a>
           ))}
         </div>
