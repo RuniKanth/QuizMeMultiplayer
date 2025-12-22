@@ -43,7 +43,7 @@ export const TOPIC_BANK = [
 export const CURRENT_EVENTS_SUBTOPICS = {
   "Current News": "https://news.google.com",
   "Current Sports": "https://www.espn.com",
-  "Current Entertainment": "https://www.msn.com/en-us/entertainment",
+  "Current Entertainment": "https://variety.com",
 } as const;
 
 export type CurrentEventsSubtopic = keyof typeof CURRENT_EVENTS_SUBTOPICS;

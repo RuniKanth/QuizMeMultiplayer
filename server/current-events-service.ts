@@ -297,10 +297,27 @@ export async function fetchCurrentEventsQuestions(count: number = 5): Promise<{
   questions: Question[];
   subtopic: CurrentEventsSubtopic;
 }> {
-  const { subtopic, url } = selectRandomSubtopic();
-  const questions = await generateCurrentEventsQuestions(subtopic, url, count);
+  // Try all subtopics in random order until one succeeds
+  const subtopics = Object.keys(CURRENT_EVENTS_SUBTOPICS) as CurrentEventsSubtopic[];
+  const shuffledSubtopics = shuffleArray(subtopics);
   
-  return { questions, subtopic };
+  for (const subtopic of shuffledSubtopics) {
+    const url = CURRENT_EVENTS_SUBTOPICS[subtopic];
+    console.log(`[CurrentEvents] Attempting subtopic: ${subtopic} -> ${url}`);
+    
+    try {
+      const questions = await generateCurrentEventsQuestions(subtopic, url, count);
+      if (questions.length > 0) {
+        return { questions, subtopic };
+      }
+      console.log(`[CurrentEvents] No questions from ${subtopic}, trying next...`);
+    } catch (error) {
+      console.error(`[CurrentEvents] Failed for ${subtopic}:`, error instanceof Error ? error.message : error);
+      console.log(`[CurrentEvents] Trying next subtopic...`);
+    }
+  }
+  
+  throw new Error("All current events sources failed to generate questions");
 }
 
 export function clearUsedQuestions(): void {
