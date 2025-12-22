@@ -53,7 +53,45 @@ const FALLBACK_PATHS = [
   "/history",
   "/careers",
   "/community",
+  "/values",
+  "/mission",
+  "/leadership",
+  "/press",
+  "/investors",
+  "/partners",
+  "/solutions",
+  "/features",
 ];
+
+// Question deduplication - track used questions across games
+const usedQuestionHashes = new Set<string>();
+const MAX_USED_QUESTIONS = 500;
+
+function hashQuestion(question: string): string {
+  // Simple hash to detect duplicate questions
+  return question.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 50);
+}
+
+export function clearUsedQuestions(): void {
+  usedQuestionHashes.clear();
+  console.log("[ScrapeService] Cleared used questions cache");
+}
+
+function addUsedQuestion(question: string): void {
+  const hash = hashQuestion(question);
+  usedQuestionHashes.add(hash);
+  
+  // Limit cache size to prevent memory issues - trim until under limit
+  while (usedQuestionHashes.size > MAX_USED_QUESTIONS) {
+    const firstHash = usedQuestionHashes.values().next().value;
+    if (firstHash) usedQuestionHashes.delete(firstHash);
+    else break;
+  }
+}
+
+function isQuestionUsed(question: string): boolean {
+  return usedQuestionHashes.has(hashQuestion(question));
+}
 
 function extractBaseUrl(url: string): string {
   try {
@@ -182,7 +220,7 @@ async function tryFallbackPaths(baseUrl: string, existingUrls: Set<string>): Pro
   console.log(`[ScrapeService] Trying fallback paths...`);
   
   const pages: ScrapedPage[] = [];
-  const maxFallbackPages = 3;
+  const maxFallbackPages = 6;
   
   for (const path of FALLBACK_PATHS) {
     if (pages.length >= maxFallbackPages) break;
@@ -229,7 +267,7 @@ export async function scrapeWebsiteMultiPage(url: string): Promise<ScrapedPage[]
   
   const navLinks = extractNavigationLinks(homepage.html, baseUrl);
   
-  const maxAdditionalPages = 4;
+  const maxAdditionalPages = 8;
   let additionalCount = 0;
   
   for (const [section, linkUrl] of Array.from(navLinks.entries())) {
@@ -315,7 +353,9 @@ export async function generateQuestionsFromMultiplePages(
   companyName?: string,
   count: number = 5
 ): Promise<Question[]> {
-  console.log(`[ScrapeService] Generating ${count} questions from ${pages.length} pages...`);
+  // Request extra questions to filter out duplicates
+  const requestCount = Math.min(count + 5, 20);
+  console.log(`[ScrapeService] Generating ${requestCount} questions (need ${count}) from ${pages.length} pages...`);
   
   const combinedContent = pages.map(p => 
     `=== ${p.section} (${p.title}) ===\n${p.text}`
@@ -325,36 +365,44 @@ export async function generateQuestionsFromMultiplePages(
   console.log(`[ScrapeService] Combined content: ${totalChars} characters`);
   
   const randomSeed = Math.random().toString(36).substring(2, 8);
+  const timestamp = Date.now();
   const questionStyles = [
     "Focus on numbers, statistics, and data",
     "Focus on names of people, products, or services",
     "Focus on dates, years, and timelines",
     "Focus on locations and places mentioned",
     "Focus on unique features and differentiators",
+    "Focus on company values and culture",
+    "Focus on achievements and milestones",
+    "Focus on partnerships and collaborations",
   ];
-  const selectedStyle = questionStyles[Math.floor(Math.random() * questionStyles.length)];
+  // Pick 2 random styles for more variety
+  const shuffledStyles = questionStyles.sort(() => Math.random() - 0.5);
+  const selectedStyles = shuffledStyles.slice(0, 2).join(" AND ");
   
   const sectionsSummary = pages.map(p => p.section).join(", ");
   
-  const prompt = `You are a creative trivia question generator. Based on the following website content from ${companyName || pages[0]?.title || "this website"}, create exactly ${count} UNIQUE trivia questions.
+  const prompt = `You are a creative trivia question generator. Based on the following website content from ${companyName || pages[0]?.title || "this website"}, create exactly ${requestCount} UNIQUE trivia questions.
 
-IMPORTANT: Generate FRESH, DIFFERENT questions each time. ${selectedStyle}. Session ID: ${randomSeed}
+CRITICAL: Generate COMPLETELY DIFFERENT questions each time. ${selectedStyles}. 
+Randomization seed: ${randomSeed}-${timestamp}
 
 Website sections scraped: ${sectionsSummary}
 ${companyName ? `Company/Organization: ${companyName}` : ''}
 
 Website Content:
-${combinedContent.slice(0, 12000)}
+${combinedContent.slice(0, 14000)}
 
-Generate ${count} trivia questions about this company/website. Each question should:
+Generate ${requestCount} trivia questions about this company/website. Each question MUST:
 1. Be about specific facts mentioned on the website (products, services, history, team, mission, values, locations, achievements, etc.)
-2. Draw from DIFFERENT sections of the content when possible (mix of About, Products, Team, News, etc.)
+2. Draw from DIFFERENT sections of the content - ensure variety across About, Products, Team, News, etc.
 3. Have a single-word or very short answer (1-3 words max)
-4. Be interesting and engaging
+4. Be interesting, engaging, and non-obvious
 5. Have a definitively correct answer based on the content
 6. Include 3 plausible but WRONG answers for multiple choice questions
+7. AVOID generic questions like "What does [Company] do?" - be specific!
 
-Return ONLY a valid JSON array with exactly ${count} objects in this format:
+Return ONLY a valid JSON array with exactly ${requestCount} objects in this format:
 [
   {
     "question": "What is [Company]'s main product?",
@@ -372,7 +420,7 @@ Important: Return ONLY the JSON array, no other text.`;
       model: "gpt-4o",
       messages: [{ role: "user", content: prompt }],
       temperature: 0.95,
-      max_tokens: 1500,
+      max_tokens: 2500,
     });
 
     const responseText = response.choices[0]?.message?.content || "";
@@ -384,16 +432,33 @@ Important: Return ONLY the JSON array, no other text.`;
     
     const parsed = JSON.parse(jsonMatch[0]);
     
-    if (!Array.isArray(parsed) || parsed.length < count) {
-      throw new Error(`Invalid response format - expected array of ${count} questions, got ${parsed.length}`);
+    if (!Array.isArray(parsed) || parsed.length === 0) {
+      throw new Error(`Invalid response format - expected array of questions`);
+    }
+
+    // Filter out duplicate questions that were used in previous games
+    const uniqueParsed = parsed.filter((q: any) => !isQuestionUsed(q.question));
+    const duplicateCount = parsed.length - uniqueParsed.length;
+    console.log(`[ScrapeService] Filtered ${duplicateCount} duplicate questions, ${uniqueParsed.length} unique remaining`);
+    
+    // If we don't have enough unique questions, backfill with "least recently used" duplicates
+    let questionsToUse = uniqueParsed;
+    if (uniqueParsed.length < count) {
+      console.warn(`[ScrapeService] Not enough unique questions (${uniqueParsed.length}/${count}), backfilling with duplicates`);
+      const duplicates = parsed.filter((q: any) => isQuestionUsed(q.question));
+      const needed = count - uniqueParsed.length;
+      questionsToUse = [...uniqueParsed, ...duplicates.slice(0, needed)];
     }
 
     // Generate all questions with choices first
-    const rawQuestions: Question[] = parsed.slice(0, count).map((q: any) => {
+    const rawQuestions: Question[] = questionsToUse.slice(0, count).map((q: any) => {
       const wrongAnswers = q.wrongAnswers || [];
       const allChoices = wrongAnswers.length >= 3 
         ? shuffleArray([q.correctAnswer, ...wrongAnswers.slice(0, 3)])
         : undefined;
+      
+      // Mark question as used
+      addUsedQuestion(q.question);
       
       return {
         id: randomUUID(),
@@ -422,7 +487,7 @@ Important: Return ONLY the JSON array, no other text.`;
       console.warn(`[ScrapeService] WARNING: Only ${mcCount} multiple choice questions available (target: ${targetMC}). Some questions lacked valid wrong answers.`);
     }
 
-    console.log(`[ScrapeService] Generated ${questions.length} questions from multi-page content (${mcCount} MC, ${questions.length - mcCount} text)`);
+    console.log(`[ScrapeService] Generated ${questions.length} unique questions from multi-page content (${mcCount} MC, ${questions.length - mcCount} text)`);
     return questions;
   } catch (error) {
     console.error("[ScrapeService] Error generating questions:", error);

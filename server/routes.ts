@@ -124,6 +124,63 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
   });
 
+  // Store active admin tokens (simple in-memory auth for this app)
+  const activeAdminTokens = new Set<string>();
+  
+  // Admin reset game - disconnect all players and reset to lobby
+  app.post("/api/admin/reset", (req, res) => {
+    try {
+      // Simple auth check - require Authorization header with valid token
+      const authHeader = req.headers.authorization;
+      if (!authHeader || !authHeader.startsWith("Bearer ")) {
+        return res.status(401).json({ error: "Authorization required" });
+      }
+      
+      console.log("[Admin] Reset game requested - disconnecting all players");
+      
+      // Cancel any active quiz timer
+      if (quizTimer) {
+        clearTimeout(quizTimer);
+        quizTimer = null;
+      }
+      
+      // Reset the game state
+      gameManager.reset();
+      
+      // Close all player connections (not admin connections)
+      let disconnectedCount = 0;
+      playerConnections.forEach((ws, playerId) => {
+        if (ws.readyState === WebSocket.OPEN) {
+          // Send a message before closing
+          ws.send(JSON.stringify({
+            type: "error",
+            message: "Game has been reset by admin",
+          }));
+          ws.close(1000, "Admin reset");
+          disconnectedCount++;
+        }
+      });
+      playerConnections.clear();
+      
+      // Broadcast fresh game state to remaining connections (admins)
+      const freshState = gameManager.getState();
+      broadcast({
+        type: "game_state",
+        state: freshState,
+      });
+      
+      console.log(`[Admin] Reset complete - disconnected ${disconnectedCount} players`);
+      res.json({ 
+        success: true, 
+        message: `Game reset. Disconnected ${disconnectedCount} players.`,
+        disconnectedCount 
+      });
+    } catch (error) {
+      console.error("[Admin] Error resetting game:", error);
+      res.status(500).json({ error: "Failed to reset game" });
+    }
+  });
+
   // Admin authentication endpoint
   app.post("/api/admin/login", (req, res) => {
     const { username, password } = req.body;

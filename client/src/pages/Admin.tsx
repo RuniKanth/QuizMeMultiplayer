@@ -581,6 +581,50 @@ function AdminConsole({ onLogout }: { onLogout: () => void }) {
     updateMutation.mutate(data);
   };
 
+  // Reset game mutation - disconnects all players and clears lobby
+  const resetGameMutation = useMutation({
+    mutationFn: async () => {
+      const token = sessionStorage.getItem("adminToken");
+      const response = await fetch("/api/admin/reset", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token || ""}`,
+        },
+        body: JSON.stringify({}),
+      });
+      
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || `Reset failed with status ${response.status}`);
+      }
+      
+      return response.json();
+    },
+    onSuccess: (result) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/settings"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/status"] });
+      toast({
+        title: "Game Reset",
+        description: result.message || "All players have been disconnected.",
+      });
+      // Clear local state
+      setGamePhase("lobby");
+      setGamePlayers([]);
+      setGameQuestions([]);
+      setTypingStates(new Map());
+      setPlayerAnswers(new Map());
+      setGameWinners([]);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Reset Failed",
+        description: error.message || "Failed to reset game",
+        variant: "destructive",
+      });
+    },
+  });
+
   const gameMode = form.watch("gameMode");
 
   if (isLoading) {
@@ -664,6 +708,34 @@ function AdminConsole({ onLogout }: { onLogout: () => void }) {
                   <p className="text-sm text-muted-foreground">Game Mode</p>
                 </div>
               </div>
+              
+              {/* Reset Game Button */}
+              {status.playerCount > 0 && (
+                <div className="mt-4 pt-4 border-t">
+                  <Button
+                    variant="destructive"
+                    onClick={() => resetGameMutation.mutate()}
+                    disabled={resetGameMutation.isPending}
+                    className="w-full"
+                    data-testid="button-reset-game"
+                  >
+                    {resetGameMutation.isPending ? (
+                      <>
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        Resetting...
+                      </>
+                    ) : (
+                      <>
+                        <RefreshCw className="h-4 w-4 mr-2" />
+                        Reset Game & Disconnect All Players
+                      </>
+                    )}
+                  </Button>
+                  <p className="text-xs text-muted-foreground text-center mt-2">
+                    This will disconnect all {status.playerCount} player{status.playerCount !== 1 ? 's' : ''} and reset the game to lobby
+                  </p>
+                </div>
+              )}
             </CardContent>
           </Card>
         )}
