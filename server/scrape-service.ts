@@ -304,8 +304,9 @@ export async function testScrapeAccess(url: string): Promise<{ allowed: boolean;
   try {
     console.log(`[ScrapeService] Testing access to: ${url}`);
     
+    // Use GET request to mirror actual scraping behavior (HEAD is often blocked)
     const response = await fetch(url, {
-      method: 'HEAD', // Use HEAD for faster check
+      method: 'GET',
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
         'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
@@ -314,8 +315,14 @@ export async function testScrapeAccess(url: string): Promise<{ allowed: boolean;
     });
 
     if (response.ok) {
-      console.log(`[ScrapeService] Access allowed for: ${url} (HTTP ${response.status})`);
-      return { allowed: true, status: response.status };
+      // Verify we got HTML content (not a redirect to login, captcha, etc.)
+      const contentType = response.headers.get('content-type') || '';
+      if (contentType.includes('text/html') || contentType.includes('application/xhtml')) {
+        console.log(`[ScrapeService] Access allowed for: ${url} (HTTP ${response.status})`);
+        return { allowed: true, status: response.status };
+      }
+      console.log(`[ScrapeService] Non-HTML content for: ${url} (${contentType})`);
+      return { allowed: false, status: response.status, reason: "Website returned non-HTML content" };
     }
 
     console.log(`[ScrapeService] Access blocked for: ${url} (HTTP ${response.status})`);
@@ -326,7 +333,13 @@ export async function testScrapeAccess(url: string): Promise<{ allowed: boolean;
         ? "Website blocks automated requests (403 Forbidden)" 
         : response.status === 401 
           ? "Website requires authentication (401 Unauthorized)"
-          : `HTTP error ${response.status}`
+          : response.status === 404
+            ? "Page not found (404)"
+            : response.status === 429
+              ? "Too many requests - try again later (429)"
+              : response.status >= 500
+                ? "Website server error - try again later"
+                : `HTTP error ${response.status}`
     };
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') {

@@ -378,6 +378,8 @@ function LoginForm({ onLogin }: { onLogin: () => void }) {
   );
 }
 
+type ScrapeCheckStatus = "idle" | "loading" | "allowed" | "blocked";
+
 function AdminConsole({ onLogout }: { onLogout: () => void }) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -391,6 +393,11 @@ function AdminConsole({ onLogout }: { onLogout: () => void }) {
   const [playerAnswers, setPlayerAnswers] = useState<Map<string, PlayerAnswerState[]>>(new Map());
   const [wsConnected, setWsConnected] = useState(false);
   const [gameWinners, setGameWinners] = useState<Player[]>([]);
+  
+  // Scrape URL validation state
+  const [scrapeCheckStatus, setScrapeCheckStatus] = useState<ScrapeCheckStatus>("idle");
+  const [scrapeCheckReason, setScrapeCheckReason] = useState<string>("");
+  const scrapeCheckTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   
   const { data: settings, isLoading, refetch } = useQuery<AdminSettings>({
     queryKey: ["/api/admin/settings"],
@@ -626,6 +633,72 @@ function AdminConsole({ onLogout }: { onLogout: () => void }) {
   });
 
   const gameMode = form.watch("gameMode");
+  const scrapeUrl = form.watch("scrapeUrl");
+
+  // Check URL accessibility when it changes (debounced)
+  const checkScrapeUrl = useCallback(async (url: string) => {
+    if (!url || url.trim() === "") {
+      setScrapeCheckStatus("idle");
+      setScrapeCheckReason("");
+      return;
+    }
+    
+    // Validate URL format first
+    try {
+      new URL(url);
+    } catch {
+      setScrapeCheckStatus("blocked");
+      setScrapeCheckReason("Invalid URL format");
+      return;
+    }
+    
+    setScrapeCheckStatus("loading");
+    
+    try {
+      const response = await fetch("/api/admin/scrape-check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url }),
+      });
+      
+      const result = await response.json();
+      
+      if (result.status === "allowed") {
+        setScrapeCheckStatus("allowed");
+        setScrapeCheckReason("");
+      } else {
+        setScrapeCheckStatus("blocked");
+        setScrapeCheckReason(result.reason || "Website does not allow screen scrape requests");
+      }
+    } catch (error) {
+      setScrapeCheckStatus("blocked");
+      setScrapeCheckReason("Failed to check website access");
+    }
+  }, []);
+
+  // Debounced URL check effect
+  useEffect(() => {
+    if (gameMode !== "screen_scrape") {
+      setScrapeCheckStatus("idle");
+      return;
+    }
+    
+    // Clear any pending timeout
+    if (scrapeCheckTimeoutRef.current) {
+      clearTimeout(scrapeCheckTimeoutRef.current);
+    }
+    
+    // Debounce the check (500ms after typing stops)
+    scrapeCheckTimeoutRef.current = setTimeout(() => {
+      checkScrapeUrl(scrapeUrl || "");
+    }, 500);
+    
+    return () => {
+      if (scrapeCheckTimeoutRef.current) {
+        clearTimeout(scrapeCheckTimeoutRef.current);
+      }
+    };
+  }, [scrapeUrl, gameMode, checkScrapeUrl]);
 
   if (isLoading) {
     return (
@@ -897,16 +970,46 @@ function AdminConsole({ onLogout }: { onLogout: () => void }) {
                         <FormItem>
                           <FormLabel>Website URL</FormLabel>
                           <FormControl>
-                            <Input
-                              type="url"
-                              placeholder="https://example.com/about"
-                              {...field}
-                              data-testid="input-scrape-url"
-                            />
+                            <div className="relative">
+                              <Input
+                                type="url"
+                                placeholder="https://example.com/about"
+                                {...field}
+                                data-testid="input-scrape-url"
+                                className="pr-10"
+                              />
+                              {scrapeCheckStatus !== "idle" && (
+                                <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                                  {scrapeCheckStatus === "loading" && (
+                                    <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" data-testid="scrape-check-loading" />
+                                  )}
+                                  {scrapeCheckStatus === "allowed" && (
+                                    <CheckCircle2 className="h-4 w-4 text-green-500" data-testid="scrape-check-allowed" />
+                                  )}
+                                  {scrapeCheckStatus === "blocked" && (
+                                    <XCircle className="h-4 w-4 text-red-500" data-testid="scrape-check-blocked" />
+                                  )}
+                                </div>
+                              )}
+                            </div>
                           </FormControl>
-                          <FormDescription>
-                            Enter the URL of the website to generate questions from
-                          </FormDescription>
+                          {scrapeCheckStatus === "allowed" && (
+                            <p className="text-sm text-green-600 dark:text-green-400 flex items-center gap-1.5 mt-1">
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                              Website allows screen scrape requests
+                            </p>
+                          )}
+                          {scrapeCheckStatus === "blocked" && (
+                            <p className="text-sm text-red-600 dark:text-red-400 flex items-center gap-1.5 mt-1">
+                              <XCircle className="h-3.5 w-3.5" />
+                              {scrapeCheckReason || "This website does not allow screen scrape requests"}
+                            </p>
+                          )}
+                          {scrapeCheckStatus === "idle" && (
+                            <FormDescription>
+                              Enter the URL of the website to generate questions from
+                            </FormDescription>
+                          )}
                           <FormMessage />
                         </FormItem>
                       )}
