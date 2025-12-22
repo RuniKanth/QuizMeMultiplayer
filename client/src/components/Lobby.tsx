@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Users, Loader2, Settings } from "lucide-react";
 import type { Player, AdminSettings } from "@shared/schema";
+import quizMeLogo from "@assets/QuizMe_LOGO_1766369338050.png";
 
 interface LobbyProps {
   players: Player[];
@@ -52,12 +53,12 @@ export function Lobby({ players, currentPlayerId, onJoin, onStartGame, isConnect
         </div>
 
         <div className="text-center mb-6">
-          <h1 className="font-display text-4xl md:text-5xl font-bold text-foreground mb-1">
-            QuizMe
-          </h1>
-          <p className="text-primary font-medium text-base md:text-lg mb-1">
-            Where Teams Get Smarter Together
-          </p>
+          <img 
+            src={quizMeLogo} 
+            alt="QuizMe - Where Teams Get Smarter Together" 
+            className="mx-auto h-32 md:h-40 w-auto mb-2"
+            data-testid="img-logo"
+          />
           <p className="text-muted-foreground text-xs md:text-sm">
             Real-time multiplayer trivia game powered by AI
           </p>
