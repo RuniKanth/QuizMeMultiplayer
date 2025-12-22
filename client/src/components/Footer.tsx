@@ -10,8 +10,8 @@ const socialLinks = [
 
 export function Footer() {
   return (
-    <footer className="w-full py-6 px-6 mt-auto border-t border-border/40 bg-background/80 backdrop-blur-sm" data-testid="footer">
-      <div className="max-w-7xl mx-auto flex flex-col items-center gap-4">
+    <footer className="w-full py-3 px-4 mt-auto border-t border-border/40 bg-background/80 backdrop-blur-sm" data-testid="footer">
+      <div className="max-w-7xl mx-auto flex flex-col items-center gap-2">
         <div className="flex items-center gap-4">
           {socialLinks.map(({ icon: Icon, href, label }) => (
             <a

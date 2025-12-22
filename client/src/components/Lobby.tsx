@@ -38,9 +38,9 @@ export function Lobby({ players, currentPlayerId, onJoin, onStartGame, isConnect
   };
 
   return (
-    <div className="min-h-screen bg-background flex flex-col">
+    <div className="h-full bg-background flex flex-col">
       {/* Top bar with Admin button */}
-      <div className="flex items-center justify-end px-3 py-2">
+      <div className="flex items-center justify-end px-3 py-1">
         <Button
           variant="outline"
           size="sm"
