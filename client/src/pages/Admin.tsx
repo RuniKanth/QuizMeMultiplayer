@@ -642,7 +642,7 @@ function AdminConsole({ onLogout }: { onLogout: () => void }) {
                   <p className="text-sm text-muted-foreground">Players Connected</p>
                 </div>
                 <div className="p-4 rounded-lg bg-muted">
-                  <p className="text-2xl font-bold capitalize">{status.settings.gameMode.replace("_", " ")}</p>
+                  <p className="text-2xl font-bold capitalize">{status.settings.gameMode === "screen_scrape" ? "Company IQ" : "General Knowledge"}</p>
                   <p className="text-sm text-muted-foreground">Game Mode</p>
                 </div>
               </div>
@@ -775,7 +775,7 @@ function AdminConsole({ onLogout }: { onLogout: () => void }) {
                                 General Knowledge
                               </Label>
                               <p className="text-sm text-muted-foreground mt-1">
-                                Questions from various topics like technology, sports, entertainment, history, and more. Uses pre-cached trivia database.
+                                Questions from various topics including Current News, Sports, Entertainment, History, and Science.
                               </p>
                             </div>
                           </div>
