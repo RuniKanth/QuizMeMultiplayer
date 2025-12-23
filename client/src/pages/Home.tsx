@@ -26,6 +26,7 @@ export default function Home() {
   const [aiExplanations, setAiExplanations] = useState<Map<string, { explanation: string; correctAnswer: string }>>(new Map());
   const [postGameInsights, setPostGameInsights] = useState<string | null>(null);
   const [isLoadingNewGame, setIsLoadingNewGame] = useState(false);
+  const [isPreparingGame, setIsPreparingGame] = useState(false);
   
   const wsRef = useRef<WebSocket | null>(null);
   const currentPlayerIdRef = useRef<string | null>(null);
@@ -52,6 +53,10 @@ export default function Home() {
           // Reset loading state when game transitions from results to another phase
           if (message.state.phase !== "results") {
             setIsLoadingNewGame(false);
+          }
+          // Reset preparing state when game starts (moves out of lobby)
+          if (message.state.phase !== "lobby") {
+            setIsPreparingGame(false);
           }
           break;
 
@@ -163,6 +168,11 @@ export default function Home() {
           }));
           break;
 
+        case "game_preparing":
+          // Game is preparing - questions are being generated
+          setIsPreparingGame(true);
+          break;
+
         case "error":
           setError(message.message);
           setIsConnecting(false);
@@ -225,6 +235,7 @@ export default function Home() {
 
   const handlePlayAgain = () => {
     setIsLoadingNewGame(true);
+    setIsPreparingGame(false); // Reset so lobby can show preparing state fresh
     sendMessage({ type: "play_again" });
     setAnsweredQuestions(new Set());
     setAnswerResults(new Map());
@@ -243,6 +254,7 @@ export default function Home() {
             isConnecting={isConnecting}
             error={error}
             adminSettings={gameState.adminSettings}
+            isPreparingGame={isPreparingGame}
           />
         );
 

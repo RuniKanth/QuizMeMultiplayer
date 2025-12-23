@@ -142,4 +142,5 @@ export type WSServerMessage =
   | { type: "admin_settings"; settings: AdminSettings }
   | { type: "player_typing_update"; playerId: string; playerName: string; questionId: string; isTyping: boolean }
   | { type: "player_answer_update"; playerId: string; playerName: string; questionId: string; answer: string; isCorrect: boolean; isPartial: boolean }
-  | { type: "admin_game_monitor"; questions: Question[]; players: Player[]; phase: GamePhase };
+  | { type: "admin_game_monitor"; questions: Question[]; players: Player[]; phase: GamePhase }
+  | { type: "game_preparing" }; // Notify clients that game is starting and questions are being prepared

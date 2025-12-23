@@ -500,6 +500,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
             // Auto-start game when 2nd player joins
             if (gameManager.canStartGame() && gameManager.getState().players.length === 2) {
+              // Notify clients that we're preparing the game (loading questions)
+              broadcast({ type: "game_preparing" });
               setTimeout(async () => {
                 await startGameFlow();
               }, 100);
@@ -517,6 +519,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
               return;
             }
 
+            // Notify clients that we're preparing the game
+            broadcast({ type: "game_preparing" });
             await startGameFlow();
             break;
           }
@@ -618,6 +622,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
             // Auto-start after a short delay to let players see lobby
             if (gameManager.canStartGame()) {
+              // Notify clients that we're preparing the game
+              broadcast({ type: "game_preparing" });
               setTimeout(async () => {
                 await startGameFlow();
               }, 3000); // 3 second delay to show lobby
