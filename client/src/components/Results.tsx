@@ -1,7 +1,7 @@
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Trophy, Medal, Award, Check, X } from "lucide-react";
+import { Trophy, Medal, Award, Check, X, Loader2 } from "lucide-react";
 import type { Player } from "@shared/schema";
 import quizMeLogo from "@assets/QM-pro_1766377683526.png";
 
@@ -11,9 +11,10 @@ interface ResultsProps {
   questions: Array<{ id: string; question: string; correctAnswer: string }>;
   onPlayAgain: () => void;
   postGameInsights: string | null;
+  isLoadingNewGame?: boolean;
 }
 
-export function Results({ players, winners, questions, onPlayAgain, postGameInsights }: ResultsProps) {
+export function Results({ players, winners, questions, onPlayAgain, postGameInsights, isLoadingNewGame = false }: ResultsProps) {
   const sortedPlayers = [...players].sort((a, b) => b.score - a.score);
   const topScore = sortedPlayers[0]?.score || 0;
 
@@ -178,8 +179,16 @@ export function Results({ players, winners, questions, onPlayAgain, postGameInsi
           onClick={onPlayAgain}
           size="lg"
           className="px-12 py-6 text-lg font-semibold uppercase tracking-wide"
+          disabled={isLoadingNewGame}
         >
-          Play Again
+          {isLoadingNewGame ? (
+            <>
+              <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+              We are getting things ready...
+            </>
+          ) : (
+            "Play Again"
+          )}
         </Button>
 
         <style>{`

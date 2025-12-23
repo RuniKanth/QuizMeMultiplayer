@@ -25,6 +25,7 @@ export default function Home() {
   const [winners, setWinners] = useState<Player[]>([]);
   const [aiExplanations, setAiExplanations] = useState<Map<string, { explanation: string; correctAnswer: string }>>(new Map());
   const [postGameInsights, setPostGameInsights] = useState<string | null>(null);
+  const [isLoadingNewGame, setIsLoadingNewGame] = useState(false);
   
   const wsRef = useRef<WebSocket | null>(null);
   const currentPlayerIdRef = useRef<string | null>(null);
@@ -48,6 +49,10 @@ export default function Home() {
       switch (message.type) {
         case "game_state":
           setGameState(message.state);
+          // Reset loading state when game transitions from results to another phase
+          if (message.state.phase !== "results") {
+            setIsLoadingNewGame(false);
+          }
           break;
 
         case "player_joined":
@@ -219,6 +224,7 @@ export default function Home() {
   };
 
   const handlePlayAgain = () => {
+    setIsLoadingNewGame(true);
     sendMessage({ type: "play_again" });
     setAnsweredQuestions(new Set());
     setAnswerResults(new Map());
@@ -270,6 +276,7 @@ export default function Home() {
             questions={gameState.questions}
             onPlayAgain={handlePlayAgain}
             postGameInsights={postGameInsights}
+            isLoadingNewGame={isLoadingNewGame}
           />
         );
 
