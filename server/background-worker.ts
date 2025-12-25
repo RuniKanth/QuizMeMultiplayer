@@ -1,7 +1,8 @@
 import { QuestionPacketStore } from "./question-cache";
-import { fetchTriviaQuestions, isCurrentEventsTopic } from "./trivia-api";
+import { isCurrentEventsTopic } from "./trivia-api";
 import { fetchCurrentEventsQuestions } from "./current-events-service";
 import { generateFallbackQuestions } from "./ai";
+import { QuestionMixer, QuestionHistoryStore } from "./trivia-providers";
 import type { Question } from "@shared/schema";
 import { v4 as uuidv4 } from "uuid";
 
@@ -17,6 +18,9 @@ const TOPICS = [
   "Business",
   "Stock Market",
 ];
+
+const questionHistoryStore = new QuestionHistoryStore();
+const questionMixer = new QuestionMixer(questionHistoryStore);
 
 export class BackgroundWorker {
   private questionCache: QuestionPacketStore;
@@ -80,15 +84,14 @@ export class BackgroundWorker {
       
       let questions: Question[] = [];
       
+      // Add 1 Current Events question if that topic is selected
       if (hasCurrentEvents) {
         console.log(`[BackgroundWorker] Fetching Current Events via agentic scraping...`);
         
         try {
-          // Fetch current events questions (1 question from random subtopic)
           const { questions: ceQuestions, subtopic } = await fetchCurrentEventsQuestions();
           console.log(`[BackgroundWorker] Got ${ceQuestions.length} questions from ${subtopic}`);
           
-          // Take 1 question from current events
           if (ceQuestions.length > 0) {
             questions.push(ceQuestions[0]);
           }
@@ -97,49 +100,41 @@ export class BackgroundWorker {
         }
       }
       
-      // Fetch remaining questions from OpenTriviaDB for other topics
-      if (otherTopics.length > 0) {
-        const neededCount = 5 - questions.length;
-        console.log(`[BackgroundWorker] Fetching ${neededCount} questions from OpenTriviaDB for: ${otherTopics.join(", ")}`);
+      // Use the new QuestionMixer to fetch from multiple providers
+      const neededCount = 5 - questions.length;
+      if (neededCount > 0 && otherTopics.length > 0) {
+        console.log(`[BackgroundWorker] Fetching ${neededCount} questions from multiple providers for: ${otherTopics.join(", ")}`);
         
-        const triviaData = await fetchTriviaQuestions(otherTopics, neededCount);
-        
-        const triviaQuestions: Question[] = triviaData.map(q => ({
-          id: uuidv4(),
-          question: q.question,
-          correctAnswer: q.correctAnswer,
-          fullAnswer: q.fullAnswer,
-          type: q.type,
-          choices: q.choices,
-        }));
-        
-        questions.push(...triviaQuestions);
+        try {
+          const mixedQuestions = await questionMixer.fetchMixedQuestions(otherTopics, neededCount);
+          questions.push(...mixedQuestions);
+        } catch (error) {
+          console.error("[BackgroundWorker] Question mixer failed:", error);
+        }
       }
       
-      // If we still don't have 5 questions, use fallback
+      // If we still don't have enough questions, use AI fallback
       if (questions.length < 5) {
-        console.log(`[BackgroundWorker] Only have ${questions.length} questions, fetching more from OpenTriviaDB...`);
+        console.log(`[BackgroundWorker] Only have ${questions.length} questions, using fallback...`);
         const neededCount = 5 - questions.length;
         const fallbackTopics = otherTopics.length > 0 ? otherTopics : ["History", "Geography"];
         
-        try {
-          const moreData = await fetchTriviaQuestions(fallbackTopics, neededCount);
-          questions.push(...moreData.map(q => ({
-            id: uuidv4(),
-            question: q.question,
-            correctAnswer: q.correctAnswer,
-            fullAnswer: q.fullAnswer,
-            type: q.type,
-            choices: q.choices,
-          })));
-        } catch (e) {
-          console.error("[BackgroundWorker] Fallback fetch failed:", e);
-        }
+        const fallbackData = generateFallbackQuestions(fallbackTopics);
+        questions.push(...fallbackData.slice(0, neededCount).map(q => ({
+          id: uuidv4(),
+          question: q.question,
+          correctAnswer: q.correctAnswer,
+          type: "text" as const,
+        })));
       }
       
       // Store in cache
       this.questionCache.store(topics, questions.slice(0, 5), "ai");
       console.log(`[BackgroundWorker] Successfully cached ${questions.length} questions for: ${topics.join(", ")}`);
+      
+      // Log history stats
+      const stats = questionMixer.getHistoryStats();
+      console.log(`[BackgroundWorker] Question history: ${stats.questionsTracked} tracked across ${stats.gamesTracked} games`);
     } catch (error) {
       console.error(`[BackgroundWorker] Failed to fetch questions for ${topics.join(", ")}:`, error);
       
@@ -161,24 +156,22 @@ export class BackgroundWorker {
 
   // Seed initial questions on startup
   private async seedInitialQuestions(): Promise<void> {
-    console.log("[BackgroundWorker] Seeding initial questions...");
+    console.log("[BackgroundWorker] Seeding initial questions from multiple providers...");
     
-    // Generate only 3 topic combinations to respect Open Trivia DB rate limits (1 req per 5 sec)
-    for (let i = 0; i < 3; i++) {
+    // Generate 5 topic combinations for more variety (using parallel fetching from multiple APIs)
+    for (let i = 0; i < 5; i++) {
       const topics = this.selectRandomTopics(5);
-      // Await to ensure sequential execution and respect rate limits
       await this.generateForTopics(topics).catch(err => {
         console.error("[BackgroundWorker] Seed generation error:", err);
       });
       
-      // Wait 30 seconds between topic sets to respect Open Trivia DB rate limit
-      // (each topic set makes up to 5 API calls + 1 for fallback = 6 total)
-      if (i < 2) { // Don't wait after the last one
-        console.log("[BackgroundWorker] Waiting 30s before next topic set...");
-        await new Promise(resolve => setTimeout(resolve, 30000));
+      // Short delay between batches (providers are fetched in parallel, so rate limits are less of an issue)
+      if (i < 4) {
+        console.log("[BackgroundWorker] Waiting 5s before next topic set...");
+        await new Promise(resolve => setTimeout(resolve, 5000));
       }
     }
-    console.log("[BackgroundWorker] Initial seeding complete");
+    console.log("[BackgroundWorker] Initial seeding complete - ready for games!");
   }
 
   // Refresh stale packets

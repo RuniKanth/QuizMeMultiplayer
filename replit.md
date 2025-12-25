@@ -10,9 +10,28 @@ The application uses WebSocket connections for real-time gameplay synchronizatio
 
 Preferred communication style: Simple, everyday language.
 
-## Recent Changes (December 22, 2025)
+## Recent Changes (December 25, 2025)
 
-### Question Repetition Fix
+### Multi-Provider Trivia System (Major Update)
+- **Three Trivia Sources**: Questions now pulled from OpenTriviaDB, The Trivia API, and jService (Jeopardy)
+- **Question History Tracking**: Rolling 50-game window prevents repeats for 10+ games
+- **Smart Deduplication**: Hash-based tracking of up to 500 questions
+- **Fresh Questions Per Game**: Each game generates new questions instead of reusing cached packets
+- **Weighted Distribution**: 40% OpenTDB, 35% The Trivia API, 25% jService
+- **Fallback System**: If not enough unique questions, backfills with least-recently-used ones
+
+### New Files
+- `server/trivia-providers.ts` - Multi-provider question fetching with QuestionMixer and QuestionHistoryStore
+
+### Loading State Improvements
+- **"We are getting things ready..."** message with spinner shown when:
+  - Players join quickly after admin saves settings (in Lobby)
+  - "Play Again" button is clicked (on Results screen)
+- **WebSocket Message**: New `game_preparing` message type notifies clients
+
+## Previous Changes (December 22, 2025)
+
+### Question Repetition Fix (Superseded by Multi-Provider System)
 - **Increased Page Crawling**: Now scrapes up to 8 additional pages (was 4) plus 6 fallback paths
 - **Question Deduplication**: Tracks up to 500 used questions across games to prevent repetition
 - **Smart Backfill**: If not enough unique questions, backfills with least-recently-used ones

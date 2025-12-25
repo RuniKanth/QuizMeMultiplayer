@@ -9,7 +9,13 @@ import { BackgroundWorker } from "./background-worker";
 import { generateFallbackQuestions } from "./ai";
 import { evaluateAnswer, generateExplanation, generatePostGameInsights } from "./ai-game-master";
 import { scrapeAndGenerateQuestions, testScrapeAccess } from "./scrape-service";
+import { QuestionMixer, QuestionHistoryStore } from "./trivia-providers";
+import { fetchCurrentEventsQuestions } from "./current-events-service";
 import { v4 as uuidv4 } from "uuid";
+
+// Global question history and mixer for preventing question repeats
+const globalQuestionHistory = new QuestionHistoryStore();
+const globalQuestionMixer = new QuestionMixer(globalQuestionHistory);
 
 export async function registerRoutes(app: Express): Promise<Server> {
   const httpServer = createServer(app);
@@ -307,46 +313,62 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
         }
       } else {
-        // General Knowledge Mode: Use cached trivia questions
-        let questionPacket = questionCache.getRandomAIPacket();
+        // General Knowledge Mode: Generate fresh unique questions from multiple providers
+        const questionCount = gameManager.getQuestionCount();
         
-        if (!questionPacket) {
-          console.log("[QuizMe] No AI packets available, waiting for background generation...");
+        // Calculate Current Events count: at least 20% of questions, minimum 1
+        const currentEventsCount = Math.max(1, Math.ceil(questionCount * 0.2));
+        const otherQuestionsCount = questionCount - currentEventsCount;
+        
+        // Select random topics (always include Current Events for at least 20%)
+        const allTopics = ["Current Events", "Sports", "Entertainment", "Lifestyle", "History", "Geography", "Civics", "Technology", "Business", "Stock Market"];
+        const shuffledTopics = allTopics.filter(t => t !== "Current Events").sort(() => Math.random() - 0.5);
+        selectedTopics = ["Current Events", ...shuffledTopics.slice(0, 4)];
+        
+        console.log(`[QuizMe] Generating ${questionCount} fresh questions (${currentEventsCount} Current Events + ${otherQuestionsCount} other) for: ${selectedTopics.join(", ")}`);
+        
+        try {
+          // Get Current Events questions via agentic scraping (at least 20%)
+          let ceQuestionsAdded = 0;
           
-          for (let i = 0; i < 6; i++) {
-            await new Promise(resolve => setTimeout(resolve, 500));
-            const packet = questionCache.getRandomAIPacket();
-            if (packet) {
-              console.log("[QuizMe] AI packet now available!");
-              questionPacket = packet;
-              break;
+          for (let i = 0; i < currentEventsCount; i++) {
+            try {
+              const { questions: ceQuestions, subtopic } = await fetchCurrentEventsQuestions();
+              if (ceQuestions.length > 0) {
+                questions.push(ceQuestions[0]);
+                ceQuestionsAdded++;
+                console.log(`[QuizMe] Got Current Events question ${ceQuestionsAdded}/${currentEventsCount} from ${subtopic}`);
+              }
+            } catch (ceError) {
+              console.warn(`[QuizMe] Failed to get Current Events question ${i + 1}:`, ceError);
             }
           }
           
-          if (!questionPacket) {
-            console.log("[QuizMe] No AI packets available, checking for fallback questions...");
-            questionPacket = questionCache.getRandomPacket();
-            
-            if (!questionPacket) {
-              throw new Error("Unable to generate questions at this time. Please try again in a moment.");
-            }
+          console.log(`[QuizMe] Added ${ceQuestionsAdded} Current Events questions`);
+          
+          // Get remaining questions from multiple providers with deduplication
+          const remainingCount = questionCount - questions.length;
+          const otherTopics = selectedTopics.filter(t => t !== "Current Events");
+          
+          const mixedQuestions = await globalQuestionMixer.fetchMixedQuestions(otherTopics, remainingCount);
+          questions.push(...mixedQuestions);
+          
+          // Log stats
+          const stats = globalQuestionMixer.getHistoryStats();
+          console.log(`[QuizMe] Question history: ${stats.questionsTracked} tracked across ${stats.gamesTracked} games`);
+          
+        } catch (error) {
+          console.error("[QuizMe] Question generation failed:", error);
+          
+          // Fallback to cached questions if fresh generation fails
+          const questionPacket = questionCache.getRandomPacket();
+          if (questionPacket) {
+            console.log("[QuizMe] Using cached fallback questions");
+            questions = questionPacket.questions;
+            selectedTopics = questionPacket.topics;
+          } else {
+            throw new Error("Unable to generate questions at this time. Please try again in a moment.");
           }
-        }
-        
-        selectedTopics = questionPacket.topics;
-        questions = questionPacket.questions;
-        
-        if (questionPacket.source === "ai") {
-          console.log(`[QuizMe] Using AI-generated questions from ${new Date(questionPacket.generatedAt).toLocaleTimeString()} for topics: ${selectedTopics.join(", ")}`);
-        } else {
-          console.log(`[QuizMe] Using fallback questions for topics: ${selectedTopics.join(", ")} (AI quota exceeded)`);
-        }
-        
-        if (questionCache.needsRefresh(selectedTopics)) {
-          console.log("[QuizMe] Triggering background refresh for stale packet");
-          backgroundWorker.generateForTopics(selectedTopics).catch(err => {
-            console.error("[QuizMe] Background refresh failed:", err);
-          });
         }
       }
       
