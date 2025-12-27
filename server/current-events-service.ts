@@ -1,10 +1,10 @@
-import OpenAI from "openai";
+import { GoogleGenAI } from "@google/genai";
 import type { Question, CurrentEventsSubtopic, QuestionType } from "@shared/schema";
 import { CURRENT_EVENTS_SUBTOPICS } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { sharedQuestionHistory, generateQuestionHash } from "./trivia-providers";
 
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+const gemini = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
 // Shuffle array using Fisher-Yates algorithm
 function shuffleArray<T>(array: T[]): T[] {
@@ -201,9 +201,15 @@ export async function generateCurrentEventsQuestions(
     console.warn(`[CurrentEvents] Limited content found, using fallback approach`);
   }
   
+  const today = new Date();
+  const sevenDaysAgo = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000);
+  const todayStr = today.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  const sevenDaysAgoStr = sevenDaysAgo.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  
   const contentForAI = `
 SOURCE: ${subtopic}
-DATE: ${new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+TODAY'S DATE: ${todayStr}
+VALID DATE RANGE: ${sevenDaysAgoStr} to ${todayStr}
 
 HEADLINES:
 ${newsContent.headlines.map((h, i) => `${i + 1}. ${h}`).join('\n')}
@@ -224,14 +230,19 @@ ${newsContent.summaries.join('\n\n')}
   
   const prompt = `You are a current events trivia expert. Based on the following ${subtopic.toLowerCase()} content, create exactly ${count} UNIQUE, ACCURATE trivia questions.
 
-CRITICAL REQUIREMENTS:
-1. Questions MUST be about RECENT events (today or this week)
-2. Answers MUST be factually accurate based on the content provided
-3. Each answer should be 1-3 words maximum (names, numbers, teams, etc.)
-4. Questions should cover ${categoryContext}
-5. DO NOT make up facts - only use information from the provided content
-6. Each question must be clearly answerable from the content
-7. Include 3 plausible but WRONG answers for multiple choice questions
+CRITICAL DATE REQUIREMENTS:
+- Today's date is ${todayStr}
+- Questions MUST be about events that occurred between ${sevenDaysAgoStr} and ${todayStr} (last 7 days ONLY)
+- DO NOT create questions about events older than 7 days
+- All questions must be verifiable from the scraped content provided below
+
+CRITICAL ACCURACY REQUIREMENTS:
+1. Answers MUST be factually accurate based on the content provided
+2. Each answer should be 1-3 words maximum (names, numbers, teams, etc.)
+3. Questions should cover ${categoryContext}
+4. DO NOT make up facts - only use information from the provided content
+5. Each question must be clearly answerable from the content
+6. Include 3 plausible but WRONG answers for multiple choice questions
 
 ANSWER QUALITY RULES (VERY IMPORTANT):
 - Use CANONICAL/OFFICIAL names only (e.g., "Avatar: Fire and Ash" NOT "Avatar 3")
@@ -247,7 +258,7 @@ Session ID: ${randomSeed}
 ${contentForAI}
 
 Generate ${count} trivia questions. Each should:
-- Be specific about a recent event mentioned in the content
+- Be specific about a recent event from the LAST 7 DAYS mentioned in the content
 - Have a definitively correct short answer (1-3 words)
 - Be interesting and engaging for quiz players
 - Not repeat topics between questions
@@ -266,14 +277,12 @@ Return ONLY a valid JSON array with exactly ${count} objects:
 Important: Return ONLY the JSON array, no other text.`;
 
   try {
-    const response = await openai.chat.completions.create({
-      model: "gpt-4o",
-      messages: [{ role: "user", content: prompt }],
-      temperature: 0.7,
-      max_tokens: 2000,
+    const response = await gemini.models.generateContent({
+      model: "gemini-3-pro-preview",
+      contents: prompt,
     });
 
-    const responseText = response.choices[0]?.message?.content || "";
+    const responseText = response.text || "";
     
     const jsonMatch = responseText.match(/\[[\s\S]*\]/);
     if (!jsonMatch) {
