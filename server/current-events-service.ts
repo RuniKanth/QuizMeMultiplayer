@@ -196,7 +196,7 @@ async function generateWithGemini(count: number): Promise<Question[]> {
   const prompt = buildCurrentEventsPrompt(count);
   
   const response = await gemini.models.generateContent({
-    model: "gemini-2.5-pro",
+    model: "gemini-3-pro-preview",
     contents: prompt,
   });
   
@@ -284,7 +284,7 @@ Return ONLY a valid JSON array:
 [{"question": "...", "correctAnswer": "...", "fullAnswer": "...", "explanation": "...", "wrongAnswers": ["...", "...", "..."]}]`;
 
       const response = await gemini.models.generateContent({
-        model: "gemini-2.5-pro",
+        model: "gemini-3-pro-preview",
         contents: prompt,
       });
       
