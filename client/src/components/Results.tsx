@@ -1,4 +1,3 @@
-import { useEffect } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -16,10 +15,6 @@ interface ResultsProps {
 }
 
 export function Results({ players, winners, questions, onPlayAgain, postGameInsights, isLoadingNewGame = false }: ResultsProps) {
-  // Scroll to top when results are shown so users see the winner
-  useEffect(() => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }, []);
   const sortedPlayers = [...players].sort((a, b) => b.score - a.score);
   const topScore = sortedPlayers[0]?.score || 0;
 

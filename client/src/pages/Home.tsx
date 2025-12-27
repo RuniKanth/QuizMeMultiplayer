@@ -301,9 +301,19 @@ export default function Home() {
     }
   };
 
+  // Scroll to top when transitioning to results phase
+  useEffect(() => {
+    if (gameState.phase === "results") {
+      const scrollContainer = document.getElementById("main-content");
+      if (scrollContainer) {
+        scrollContainer.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    }
+  }, [gameState.phase]);
+
   return (
     <div className="antialiased h-[100dvh] flex flex-col overflow-hidden">
-      <div className="flex-1 min-h-0 overflow-auto">{renderPhase()}</div>
+      <div id="main-content" className="flex-1 min-h-0 overflow-auto">{renderPhase()}</div>
       <Footer />
     </div>
   );

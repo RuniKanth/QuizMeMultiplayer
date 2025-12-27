@@ -65,13 +65,12 @@ export function TopicReveal({ topics, countdownStartTime }: TopicRevealProps) {
         </div>
 
         {countdownStartTime && (
-          <>
-            {/* Desktop - inline countdown */}
-            <div className="hidden md:block mt-8">
-              <p className="text-xl text-muted-foreground mb-4">Starting game in</p>
+          <div className="fixed inset-0 flex items-center justify-center z-50 pointer-events-none">
+            <div className="text-center bg-background/90 backdrop-blur-sm rounded-2xl p-8 md:p-12 shadow-lg">
+              <p className="text-lg md:text-xl text-muted-foreground mb-2 md:mb-4">Starting game in</p>
               <div
                 data-testid="text-countdown"
-                className="font-display text-7xl font-bold text-primary"
+                className="font-display text-8xl md:text-9xl font-bold text-primary"
                 style={{
                   animation: "pulse 1s ease-in-out infinite",
                 }}
@@ -79,22 +78,7 @@ export function TopicReveal({ topics, countdownStartTime }: TopicRevealProps) {
                 {timeLeft}
               </div>
             </div>
-            {/* Mobile - fixed centered countdown overlay */}
-            <div className="md:hidden fixed inset-0 flex items-center justify-center z-50 pointer-events-none">
-              <div className="text-center bg-background/90 backdrop-blur-sm rounded-2xl p-8 shadow-lg">
-                <p className="text-lg text-muted-foreground mb-2">Starting game in</p>
-                <div
-                  data-testid="text-countdown-mobile"
-                  className="font-display text-8xl font-bold text-primary"
-                  style={{
-                    animation: "pulse 1s ease-in-out infinite",
-                  }}
-                >
-                  {timeLeft}
-                </div>
-              </div>
-            </div>
-          </>
+          </div>
         )}
 
         <style>{`
