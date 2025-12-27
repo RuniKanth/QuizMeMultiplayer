@@ -85,10 +85,10 @@ export class BackgroundWorker {
       
       let questions: Question[] = [];
       
-      // Add 80% Current Events questions if that topic is selected (4 out of 5)
+      // Add 20% Current Events questions if that topic is selected (1 out of 5)
       if (hasCurrentEvents) {
-        const ceCount = 4; // 80% of 5 questions
-        console.log(`[BackgroundWorker] Fetching ${ceCount} Current Events via agentic scraping (80% target)...`);
+        const ceCount = 1; // 20% of 5 questions
+        console.log(`[BackgroundWorker] Fetching ${ceCount} Current Events via Gemini (20% target)...`);
         
         try {
           const { questions: ceQuestions, source } = await fetchCurrentEventsQuestions(ceCount);
@@ -105,7 +105,7 @@ export class BackgroundWorker {
         }
       }
       
-      // Use the new QuestionMixer to fetch remaining questions (~20%)
+      // Use the new QuestionMixer to fetch remaining questions (~80% trivia)
       const neededCount = 5 - questions.length;
       if (neededCount > 0 && otherTopics.length > 0) {
         console.log(`[BackgroundWorker] Fetching ${neededCount} questions from multiple providers for: ${otherTopics.join(", ")}`);
