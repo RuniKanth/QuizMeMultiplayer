@@ -7,6 +7,8 @@ import { randomUUID } from "crypto";
 interface QuestionPacket {
   id: string;
   questions: Question[];
+  ceQuestions: Question[];  // Current Events questions (80%)
+  triviaQuestions: Question[];  // Trivia questions (20%)
   topics: string[];
   generatedAt: number;
   model: AIModel | "mixed";
@@ -114,21 +116,22 @@ export class QuestionOrchestrator {
   }
 
   private async generateSinglePacket(topics: string[], preferredModel: AIModel): Promise<QuestionPacket | null> {
-    const questions: Question[] = [];
+    const ceQuestions: Question[] = [];
+    const triviaQuestions: Question[] = [];
     
     try {
-      // Step 1: Get Current Events questions via screen scraping + AI (80% of questions)
+      // Step 1: Get Current Events questions via Gemini auto-sourcing (80% of questions)
       // For a 5-question game, this means 4 CE questions
       const ceCount = Math.max(1, Math.ceil(this.QUESTIONS_PER_PACKET * 0.8));
       
       console.log(`[Orchestrator:${preferredModel}] Fetching ${ceCount} Current Events questions (80% target)...`);
       
-      // Fetch multiple CE questions at once (the service returns up to 5 per call)
+      // Fetch multiple CE questions at once
       try {
-        const { questions: ceQuestions } = await fetchCurrentEventsQuestions(ceCount);
-        if (ceQuestions.length > 0) {
-          const questionsToUse = ceQuestions.slice(0, ceCount);
-          questions.push(...questionsToUse);
+        const { questions: fetchedCeQuestions } = await fetchCurrentEventsQuestions(ceCount);
+        if (fetchedCeQuestions.length > 0) {
+          const questionsToUse = fetchedCeQuestions.slice(0, ceCount);
+          ceQuestions.push(...questionsToUse);
           // Mark CE questions as used immediately to prevent duplicates in concurrent packets
           markQuestionsUsed(questionsToUse);
           console.log(`[Orchestrator:${preferredModel}] Got ${questionsToUse.length} CE questions`);
@@ -137,22 +140,24 @@ export class QuestionOrchestrator {
         console.warn(`[Orchestrator:${preferredModel}] CE questions failed:`, error);
       }
       
-      // Step 2: Get remaining questions from trivia providers (fills the remaining ~20%)
-      const triviaCount = Math.max(1, this.QUESTIONS_PER_PACKET - questions.length);
+      // Step 2: Get trivia questions from providers (fills the remaining ~20%)
+      const triviaCount = Math.max(1, Math.ceil(this.QUESTIONS_PER_PACKET * 0.2));
       const otherTopics = topics.filter(t => t !== "Current Events");
       
-      console.log(`[Orchestrator:${preferredModel}] Fetching ${triviaCount} trivia questions...`);
+      console.log(`[Orchestrator:${preferredModel}] Fetching ${triviaCount} trivia questions (20% target)...`);
       try {
         const mixedQuestions = await this.questionMixer.fetchMixedQuestions(otherTopics, triviaCount);
-        questions.push(...mixedQuestions);
+        triviaQuestions.push(...mixedQuestions);
+        console.log(`[Orchestrator:${preferredModel}] Got ${mixedQuestions.length} trivia questions`);
       } catch (error) {
         console.warn(`[Orchestrator:${preferredModel}] Trivia fetch failed:`, error);
       }
       
-      // Step 3: Generate additional questions using AI model directly
-      const aiCount = this.QUESTIONS_PER_PACKET - questions.length;
+      // Step 3: Generate additional trivia questions using AI if needed
+      const allQuestions = [...ceQuestions, ...triviaQuestions];
+      const aiCount = this.QUESTIONS_PER_PACKET - allQuestions.length;
       if (aiCount > 0 && isModelAvailable(preferredModel)) {
-        console.log(`[Orchestrator:${preferredModel}] Generating ${aiCount} AI questions...`);
+        console.log(`[Orchestrator:${preferredModel}] Generating ${aiCount} AI trivia questions...`);
         
         // Create content prompt from topics
         const topicContent = otherTopics.map(t => `Topic: ${t}. Generate interesting trivia questions about ${t}.`).join('\n');
@@ -164,7 +169,7 @@ export class QuestionOrchestrator {
             preferredModel,
             otherTopics.join(", ")
           );
-          questions.push(...aiQuestions);
+          triviaQuestions.push(...aiQuestions);
           
           if (preferredModel === "gemini") {
             this.stats.geminiCalls++;
@@ -172,22 +177,26 @@ export class QuestionOrchestrator {
             this.stats.openaiCalls++;
           }
           
-          console.log(`[Orchestrator:${preferredModel}] AI generated ${aiQuestions.length} questions`);
+          console.log(`[Orchestrator:${preferredModel}] AI generated ${aiQuestions.length} trivia questions`);
         } catch (error) {
           console.warn(`[Orchestrator:${preferredModel}] AI generation failed:`, error);
         }
       }
 
-      if (questions.length < 5) {
-        console.warn(`[Orchestrator:${preferredModel}] Only got ${questions.length} questions, discarding packet`);
+      const totalQuestions = ceQuestions.length + triviaQuestions.length;
+      if (totalQuestions < 5) {
+        console.warn(`[Orchestrator:${preferredModel}] Only got ${totalQuestions} questions (${ceQuestions.length} CE + ${triviaQuestions.length} trivia), discarding packet`);
         return null;
       }
 
-      this.stats.totalGenerated += questions.length;
+      this.stats.totalGenerated += totalQuestions;
+      console.log(`[Orchestrator:${preferredModel}] Packet ready: ${ceQuestions.length} CE + ${triviaQuestions.length} trivia = ${totalQuestions} total`);
       
       return {
         id: randomUUID(),
-        questions,
+        questions: [...ceQuestions, ...triviaQuestions],
+        ceQuestions,
+        triviaQuestions,
         topics,
         generatedAt: Date.now(),
         model: preferredModel,
@@ -209,12 +218,33 @@ export class QuestionOrchestrator {
     const packet = this.packetBuffer.shift()!;
     this.stats.packetsReady = this.packetBuffer.length;
     
-    packet.questions = packet.questions.slice(0, questionCount);
+    // CRITICAL: Enforce 80% CE / 20% trivia ratio when selecting questions
+    const ceCount = Math.ceil(questionCount * 0.8);  // e.g., 4 out of 5
+    const triviaCount = questionCount - ceCount;     // e.g., 1 out of 5
     
-    // Questions are already marked as used during generation (in generateSinglePacket and via QuestionMixer)
-    // No need to mark again here - it would just duplicate entries
+    // Select from CE and trivia pools with proper ratio
+    const selectedCe = packet.ceQuestions.slice(0, ceCount);
+    const selectedTrivia = packet.triviaQuestions.slice(0, triviaCount);
     
-    console.log(`[Orchestrator] Served packet with ${packet.questions.length} questions (${this.packetBuffer.length} remaining)`);
+    // If we don't have enough of one type, fill from the other
+    let finalQuestions: Question[] = [...selectedCe, ...selectedTrivia];
+    
+    if (finalQuestions.length < questionCount) {
+      // Fill shortage from whichever pool has more
+      const shortage = questionCount - finalQuestions.length;
+      if (selectedCe.length < ceCount && packet.triviaQuestions.length > triviaCount) {
+        finalQuestions.push(...packet.triviaQuestions.slice(triviaCount, triviaCount + shortage));
+      } else if (selectedTrivia.length < triviaCount && packet.ceQuestions.length > ceCount) {
+        finalQuestions.push(...packet.ceQuestions.slice(ceCount, ceCount + shortage));
+      }
+    }
+    
+    // Shuffle the final questions so CE and trivia are mixed
+    finalQuestions = finalQuestions.sort(() => Math.random() - 0.5);
+    
+    packet.questions = finalQuestions;
+    
+    console.log(`[Orchestrator] Served packet: ${selectedCe.length} CE + ${selectedTrivia.length} trivia = ${finalQuestions.length} questions (80/20 ratio enforced)`);
 
     this.triggerBackgroundRefill();
 
