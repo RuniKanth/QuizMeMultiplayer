@@ -1,8 +1,8 @@
 import { QuestionPacketStore } from "./question-cache";
 import { isCurrentEventsTopic } from "./trivia-api";
-import { fetchCurrentEventsQuestions } from "./current-events-service";
+import { fetchCurrentEventsQuestions, markQuestionsUsed } from "./current-events-service";
 import { generateFallbackQuestions } from "./ai";
-import { QuestionMixer, QuestionHistoryStore } from "./trivia-providers";
+import { sharedQuestionMixer, sharedQuestionHistory } from "./trivia-providers";
 import type { Question } from "@shared/schema";
 import { v4 as uuidv4 } from "uuid";
 
@@ -19,8 +19,9 @@ const TOPICS = [
   "Stock Market",
 ];
 
-const questionHistoryStore = new QuestionHistoryStore();
-const questionMixer = new QuestionMixer(questionHistoryStore);
+// Use shared singleton instances for deduplication across all question sources
+const questionHistoryStore = sharedQuestionHistory;
+const questionMixer = sharedQuestionMixer;
 
 export class BackgroundWorker {
   private questionCache: QuestionPacketStore;
@@ -93,7 +94,10 @@ export class BackgroundWorker {
           console.log(`[BackgroundWorker] Got ${ceQuestions.length} questions from ${subtopic}`);
           
           if (ceQuestions.length > 0) {
-            questions.push(ceQuestions[0]);
+            const usedQuestion = ceQuestions[0];
+            questions.push(usedQuestion);
+            // Mark this question as used to prevent repetition
+            markQuestionsUsed([usedQuestion]);
           }
         } catch (error) {
           console.error("[BackgroundWorker] Current Events scraping failed:", error);

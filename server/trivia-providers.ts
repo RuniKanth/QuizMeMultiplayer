@@ -47,7 +47,7 @@ function decodeHTMLEntities(text: string): string {
   return decoded;
 }
 
-function generateQuestionHash(question: string, answer: string): string {
+export function generateQuestionHash(question: string, answer: string): string {
   const normalized = (question + answer).toLowerCase().replace(/[^a-z0-9]/g, '');
   let hash = 0;
   for (let i = 0; i < normalized.length; i++) {
@@ -418,3 +418,7 @@ export class QuestionMixer {
     return this.historyStore.getStats();
   }
 }
+
+// Shared singleton instances for deduplication across all question sources
+export const sharedQuestionHistory = new QuestionHistoryStore();
+export const sharedQuestionMixer = new QuestionMixer(sharedQuestionHistory);

@@ -1,7 +1,7 @@
 import type { Question } from "@shared/schema";
 import { generateQuestionsWithModel, generateWithFallback, getAvailableModels, isModelAvailable, type AIModel } from "./multi-model-client";
-import { QuestionMixer, QuestionHistoryStore } from "./trivia-providers";
-import { fetchCurrentEventsQuestions } from "./current-events-service";
+import { sharedQuestionMixer, sharedQuestionHistory } from "./trivia-providers";
+import { fetchCurrentEventsQuestions, markQuestionsUsed } from "./current-events-service";
 import { randomUUID } from "crypto";
 
 interface QuestionPacket {
@@ -31,8 +31,9 @@ export class QuestionOrchestrator {
     failedCalls: 0,
   };
   
-  private questionHistory = new QuestionHistoryStore();
-  private questionMixer = new QuestionMixer(this.questionHistory);
+  // Use shared singletons for question deduplication across all sources
+  private questionHistory = sharedQuestionHistory;
+  private questionMixer = sharedQuestionMixer;
   
   private readonly TARGET_BUFFER_SIZE = 3;
   private readonly QUESTIONS_PER_PACKET = 15;
@@ -124,7 +125,10 @@ export class QuestionOrchestrator {
         try {
           const { questions: ceQuestions } = await fetchCurrentEventsQuestions();
           if (ceQuestions.length > 0) {
-            questions.push(ceQuestions[0]);
+            const usedQuestion = ceQuestions[0];
+            questions.push(usedQuestion);
+            // Mark CE question as used immediately to prevent duplicates in concurrent packets
+            markQuestionsUsed([usedQuestion]);
           }
         } catch (error) {
           console.warn(`[Orchestrator:${preferredModel}] CE question ${i + 1} failed`);
@@ -204,6 +208,9 @@ export class QuestionOrchestrator {
     this.stats.packetsReady = this.packetBuffer.length;
     
     packet.questions = packet.questions.slice(0, questionCount);
+    
+    // Questions are already marked as used during generation (in generateSinglePacket and via QuestionMixer)
+    // No need to mark again here - it would just duplicate entries
     
     console.log(`[Orchestrator] Served packet with ${packet.questions.length} questions (${this.packetBuffer.length} remaining)`);
 

@@ -12,6 +12,12 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes (December 27, 2025)
 
+### Shared Question History Fix
+- **Unified Deduplication**: Orchestrator and BackgroundWorker now share the same QuestionHistoryStore singleton
+- **Immediate Tracking**: Current Events questions marked as used immediately during generation
+- **No More Repeats**: Questions are tracked across all generation paths (orchestrator, background worker, trivia providers)
+- **Play Again Sync**: All players properly reset state when quiz_start is received
+
 ### Multi-Agent Question Factory (Major Update)
 - **Multiple AI Models**: Gemini and OpenAI working in parallel for question generation
 - **Pre-cached Packets**: 3 question packets (45+ questions) ready in buffer at all times
@@ -20,9 +26,10 @@ Preferred communication style: Simple, everyday language.
 - **Concurrent Agents**: While Game 1 plays, background agents prepare Games 2 and 3
 - **Automatic Failover**: If one model fails, system uses the other
 
-### New Files
+### Key Files
 - `server/multi-model-client.ts` - Unified AI client supporting OpenAI and Gemini
 - `server/question-orchestrator.ts` - Concurrent background question generation with buffer management
+- `server/trivia-providers.ts` - Exports shared singleton instances: `sharedQuestionHistory`, `sharedQuestionMixer`
 
 ## Previous Changes (December 25, 2025)
 

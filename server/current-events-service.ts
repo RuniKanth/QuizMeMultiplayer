@@ -2,6 +2,7 @@ import OpenAI from "openai";
 import type { Question, CurrentEventsSubtopic, QuestionType } from "@shared/schema";
 import { CURRENT_EVENTS_SUBTOPICS } from "@shared/schema";
 import { randomUUID } from "crypto";
+import { sharedQuestionHistory, generateQuestionHash } from "./trivia-providers";
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
@@ -15,27 +16,9 @@ function shuffleArray<T>(array: T[]): T[] {
   return shuffled;
 }
 
-const usedQuestionHashes = new Set<string>();
-const MAX_USED_QUESTIONS = 500;
-
-function hashQuestion(question: string): string {
-  return question.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 50);
-}
-
-function addUsedQuestion(question: string): void {
-  const hash = hashQuestion(question);
-  usedQuestionHashes.add(hash);
-  
-  if (usedQuestionHashes.size > MAX_USED_QUESTIONS) {
-    const hashArray = Array.from(usedQuestionHashes);
-    if (hashArray.length > 0) {
-      usedQuestionHashes.delete(hashArray[0]);
-    }
-  }
-}
-
-function isQuestionUsed(question: string): boolean {
-  return usedQuestionHashes.has(hashQuestion(question));
+function isQuestionUsed(question: string, answer: string): boolean {
+  const hash = generateQuestionHash(question, answer);
+  return sharedQuestionHistory.isUsed(hash);
 }
 
 export function selectRandomSubtopic(): { subtopic: CurrentEventsSubtopic; url: string } {
@@ -183,6 +166,8 @@ ${newsContent.summaries.join('\n\n')}
   
   const categoryContext = {
     "Current News": "world news, politics, breaking stories, major events",
+    "Current Politics": "political news, government, elections, policy, lawmakers",
+    "Current Tech": "technology news, gadgets, startups, AI, software, cybersecurity",
     "Current Sports": "sports scores, games, athletes, teams, tournaments",
     "Current Entertainment": "celebrities, movies, TV shows, music, entertainment news",
   }[subtopic];
@@ -245,8 +230,7 @@ Important: Return ONLY the JSON array, no other text.`;
     // Generate all questions with choices first (filter out used ones)
     const rawQuestions: Question[] = [];
     for (const q of parsed.slice(0, count)) {
-      if (!isQuestionUsed(q.question)) {
-        addUsedQuestion(q.question);
+      if (!isQuestionUsed(q.question, q.correctAnswer)) {
         const wrongAnswers = q.wrongAnswers || [];
         const allChoices = wrongAnswers.length >= 3 
           ? shuffleArray([q.correctAnswer, ...wrongAnswers.slice(0, 3)])
@@ -321,6 +305,12 @@ export async function fetchCurrentEventsQuestions(count: number = 5): Promise<{
 }
 
 export function clearUsedQuestions(): void {
-  usedQuestionHashes.clear();
-  console.log("[CurrentEvents] Cleared used questions cache");
+  sharedQuestionHistory.clear();
+  console.log("[CurrentEvents] Cleared shared question history");
+}
+
+export function markQuestionsUsed(questions: Question[]): void {
+  const hashes = questions.map(q => generateQuestionHash(q.question, q.correctAnswer));
+  sharedQuestionHistory.markUsed(hashes);
+  console.log(`[CurrentEvents] Marked ${questions.length} questions as used in shared history`);
 }

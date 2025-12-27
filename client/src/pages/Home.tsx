@@ -91,10 +91,14 @@ export default function Home() {
             questions: message.questions as Question[],
             quizStartTime: message.startTime,
           }));
+          // Reset ALL game state for new quiz - ensures both players sync properly
           setAnsweredQuestions(new Set());
           setAnswerResults(new Map());
-          setAiExplanations(new Map()); // Clear AI explanations for new quiz
-          setPostGameInsights(null); // Clear post-game insights
+          setAiExplanations(new Map());
+          setPostGameInsights(null);
+          setWinners([]);
+          setIsLoadingNewGame(false);
+          setIsPreparingGame(false);
           break;
 
         case "answer_result":
