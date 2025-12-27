@@ -91,8 +91,8 @@ export class BackgroundWorker {
         console.log(`[BackgroundWorker] Fetching ${ceCount} Current Events via agentic scraping (80% target)...`);
         
         try {
-          const { questions: ceQuestions, subtopic } = await fetchCurrentEventsQuestions(ceCount);
-          console.log(`[BackgroundWorker] Got ${ceQuestions.length} questions from ${subtopic}`);
+          const { questions: ceQuestions, source } = await fetchCurrentEventsQuestions(ceCount);
+          console.log(`[BackgroundWorker] Got ${ceQuestions.length} questions from ${source}`);
           
           if (ceQuestions.length > 0) {
             const questionsToUse = ceQuestions.slice(0, ceCount);
