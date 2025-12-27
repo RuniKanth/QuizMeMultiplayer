@@ -141,12 +141,12 @@ function applyMCRatio(questions: Question[]): Question[] {
 // Build the prompt for current events questions
 function buildCurrentEventsPrompt(count: number): string {
   const today = new Date();
-  const sevenDaysAgo = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000);
+  const sevenDaysAgo = new Date(today.getTime() - 30 * 24 * 60 * 60 * 1000);
   const todayStr = today.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
   const sevenDaysAgoStr = sevenDaysAgo.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
   const randomSeed = Date.now().toString(36) + Math.random().toString(36).substring(2, 8);
   
-  return `You are a current events trivia expert. Generate exactly ${count} UNIQUE, ACCURATE trivia questions about events from the LAST 7 DAYS.
+  return `You are a current events trivia expert. Generate exactly ${count} UNIQUE, ACCURATE trivia questions about events from the LAST 30 DAYS.
 
 TODAY'S DATE: ${todayStr}
 VALID DATE RANGE: ${sevenDaysAgoStr} to ${todayStr}
@@ -161,7 +161,7 @@ Generate questions from these 4 categories with roughly equal distribution:
 
 CRITICAL REQUIREMENTS:
 1. Questions MUST be about events that occurred between ${sevenDaysAgoStr} and ${todayStr}
-2. DO NOT create questions about events older than 7 days
+2. DO NOT create questions about events older than 30 days
 3. You may use your knowledge of current events - search and find the most recent news
 4. Each answer should be 1-3 words maximum (names, numbers, teams, etc.)
 5. Include a "category" field with one of: "General News", "Entertainment", "Sports", "Politics"
