@@ -41,19 +41,28 @@ export function Quiz({
   aiExplanations,
 }: QuizProps) {
   const [answers, setAnswers] = useState<Record<string, string>>({});
-  const [timeLeft, setTimeLeft] = useState(90);
   const typingTimeoutsRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const currentlyTypingRef = useRef<Set<string>>(new Set());
+
+  // Dynamic timer based on question count: ≤5=60s, 6-10=90s, 11-15=110s
+  const getQuizDuration = (questionCount: number): number => {
+    if (questionCount <= 5) return 60;
+    if (questionCount <= 10) return 90;
+    return 110;
+  };
+
+  const quizDuration = getQuizDuration(questions.length);
+  const [timeLeft, setTimeLeft] = useState(quizDuration);
 
   useEffect(() => {
     const interval = setInterval(() => {
       const elapsed = Math.floor((Date.now() - quizStartTime) / 1000);
-      const remaining = Math.max(0, 90 - elapsed);
+      const remaining = Math.max(0, quizDuration - elapsed);
       setTimeLeft(remaining);
     }, 100);
 
     return () => clearInterval(interval);
-  }, [quizStartTime]);
+  }, [quizStartTime, quizDuration]);
 
   // Cleanup typing timeouts on unmount
   useEffect(() => {

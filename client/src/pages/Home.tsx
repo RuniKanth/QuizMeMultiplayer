@@ -302,8 +302,8 @@ export default function Home() {
   };
 
   return (
-    <div className="antialiased min-h-screen flex flex-col">
-      <div className="flex-1">{renderPhase()}</div>
+    <div className="antialiased h-[100dvh] flex flex-col overflow-hidden">
+      <div className="flex-1 min-h-0 overflow-auto">{renderPhase()}</div>
       <Footer />
     </div>
   );

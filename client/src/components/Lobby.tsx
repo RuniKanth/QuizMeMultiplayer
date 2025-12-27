@@ -41,7 +41,7 @@ export function Lobby({ players, currentPlayerId, onJoin, onStartGame, isConnect
   return (
     <div className="h-full bg-background flex flex-col">
       {/* Top bar with Admin button */}
-      <div className="flex items-center justify-end px-3 py-1">
+      <div className="flex items-center justify-end px-3 py-1 flex-shrink-0">
         <Button
           variant="outline"
           size="sm"
@@ -53,8 +53,8 @@ export function Lobby({ players, currentPlayerId, onJoin, onStartGame, isConnect
         </Button>
       </div>
 
-      {/* Main content - pushed toward top */}
-      <div className="flex-1 flex flex-col justify-start px-4 pt-2 pb-4">
+      {/* Main content - fits within available space */}
+      <div className="flex-1 flex flex-col justify-start px-4 pt-2 pb-2 min-h-0 overflow-auto">
         <div className="w-full max-w-6xl mx-auto">
           {/* Logo and tagline */}
           <div className="text-center mb-3">

@@ -426,7 +426,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
           startTime: quizStartTime,
         });
 
-        // After 90 seconds, end quiz
+        // Dynamic timer based on question count: ≤5=60s, 6-10=90s, 11-15=110s
+        const questionCount = questionsWithoutAnswers.length;
+        const quizDurationMs = questionCount <= 5 ? 60000 : questionCount <= 10 ? 90000 : 110000;
+        console.log(`[GameFlow] Quiz duration: ${quizDurationMs / 1000}s for ${questionCount} questions`);
+        
         quizTimer = setTimeout(() => {
           quizTimer = null;
           
@@ -477,7 +481,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }).catch(err => {
             console.error("[AI] Failed to generate post-game insights:", err);
           });
-        }, 90000); // 90 seconds
+        }, quizDurationMs);
       }, 3000); // 3 second countdown showing topics
     } catch (error) {
       console.error("Error during game flow:", error);
