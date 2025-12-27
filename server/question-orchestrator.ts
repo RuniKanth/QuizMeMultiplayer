@@ -2,6 +2,7 @@ import type { Question } from "@shared/schema";
 import { generateQuestionsWithModel, generateWithFallback, getAvailableModels, isModelAvailable, type AIModel } from "./multi-model-client";
 import { sharedQuestionMixer, sharedQuestionHistory } from "./trivia-providers";
 import { fetchCurrentEventsQuestions, markQuestionsUsed } from "./current-events-service";
+import { validateAndFixQuestions } from "./question-validator";
 import { randomUUID } from "crypto";
 
 interface QuestionPacket {
@@ -209,7 +210,7 @@ export class QuestionOrchestrator {
     }
   }
 
-  getReadyPacket(questionCount: number): QuestionPacket | null {
+  async getReadyPacket(questionCount: number): Promise<QuestionPacket | null> {
     if (this.packetBuffer.length === 0) {
       console.log("[Orchestrator] No packets ready!");
       return null;
@@ -238,6 +239,9 @@ export class QuestionOrchestrator {
         finalQuestions.push(...packet.ceQuestions.slice(ceCount, ceCount + shortage));
       }
     }
+    
+    // Validate and fix questions that should be multiple choice but are missing choices
+    finalQuestions = await validateAndFixQuestions(finalQuestions);
     
     // Shuffle the final questions so CE and trivia are mixed
     finalQuestions = finalQuestions.sort(() => Math.random() - 0.5);

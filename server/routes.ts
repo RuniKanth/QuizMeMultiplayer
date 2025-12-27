@@ -328,7 +328,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         
         if (globalOrchestrator.hasReadyPackets()) {
           // INSTANT PATH: Use pre-generated packet from orchestrator
-          const packet = globalOrchestrator.getReadyPacket(questionCount);
+          const packet = await globalOrchestrator.getReadyPacket(questionCount);
           if (packet) {
             questions = packet.questions;
             selectedTopics = packet.topics;
