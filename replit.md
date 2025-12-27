@@ -10,9 +10,23 @@ The application uses WebSocket connections for real-time gameplay synchronizatio
 
 Preferred communication style: Simple, everyday language.
 
-## Recent Changes (December 25, 2025)
+## Recent Changes (December 27, 2025)
 
-### Multi-Provider Trivia System (Major Update)
+### Multi-Agent Question Factory (Major Update)
+- **Multiple AI Models**: Gemini and OpenAI working in parallel for question generation
+- **Pre-cached Packets**: 3 question packets (45+ questions) ready in buffer at all times
+- **Instant "Play Again"**: Uses pre-cached packets for <250ms game start
+- **Unified AI Client**: Single function that works with any model (no code duplication)
+- **Concurrent Agents**: While Game 1 plays, background agents prepare Games 2 and 3
+- **Automatic Failover**: If one model fails, system uses the other
+
+### New Files
+- `server/multi-model-client.ts` - Unified AI client supporting OpenAI and Gemini
+- `server/question-orchestrator.ts` - Concurrent background question generation with buffer management
+
+## Previous Changes (December 25, 2025)
+
+### Multi-Provider Trivia System
 - **Three Trivia Sources**: Questions now pulled from OpenTriviaDB, The Trivia API, and jService (Jeopardy)
 - **Question History Tracking**: Rolling 50-game window prevents repeats for 10+ games
 - **Smart Deduplication**: Hash-based tracking of up to 500 questions
