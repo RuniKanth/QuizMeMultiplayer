@@ -117,26 +117,28 @@ export class QuestionOrchestrator {
     const questions: Question[] = [];
     
     try {
-      // Step 1: Get Current Events questions via screen scraping + AI (20%)
-      const ceCount = Math.max(1, Math.ceil(this.QUESTIONS_PER_PACKET * 0.2));
+      // Step 1: Get Current Events questions via screen scraping + AI (80% of questions)
+      // For a 5-question game, this means 4 CE questions
+      const ceCount = Math.max(1, Math.ceil(this.QUESTIONS_PER_PACKET * 0.8));
       
-      console.log(`[Orchestrator:${preferredModel}] Fetching ${ceCount} Current Events questions...`);
-      for (let i = 0; i < ceCount; i++) {
-        try {
-          const { questions: ceQuestions } = await fetchCurrentEventsQuestions();
-          if (ceQuestions.length > 0) {
-            const usedQuestion = ceQuestions[0];
-            questions.push(usedQuestion);
-            // Mark CE question as used immediately to prevent duplicates in concurrent packets
-            markQuestionsUsed([usedQuestion]);
-          }
-        } catch (error) {
-          console.warn(`[Orchestrator:${preferredModel}] CE question ${i + 1} failed`);
+      console.log(`[Orchestrator:${preferredModel}] Fetching ${ceCount} Current Events questions (80% target)...`);
+      
+      // Fetch multiple CE questions at once (the service returns up to 5 per call)
+      try {
+        const { questions: ceQuestions } = await fetchCurrentEventsQuestions(ceCount);
+        if (ceQuestions.length > 0) {
+          const questionsToUse = ceQuestions.slice(0, ceCount);
+          questions.push(...questionsToUse);
+          // Mark CE questions as used immediately to prevent duplicates in concurrent packets
+          markQuestionsUsed(questionsToUse);
+          console.log(`[Orchestrator:${preferredModel}] Got ${questionsToUse.length} CE questions`);
         }
+      } catch (error) {
+        console.warn(`[Orchestrator:${preferredModel}] CE questions failed:`, error);
       }
       
-      // Step 2: Get remaining questions from trivia providers
-      const triviaCount = Math.floor((this.QUESTIONS_PER_PACKET - questions.length) * 0.6);
+      // Step 2: Get remaining questions from trivia providers (fills the remaining ~20%)
+      const triviaCount = Math.max(1, this.QUESTIONS_PER_PACKET - questions.length);
       const otherTopics = topics.filter(t => t !== "Current Events");
       
       console.log(`[Orchestrator:${preferredModel}] Fetching ${triviaCount} trivia questions...`);

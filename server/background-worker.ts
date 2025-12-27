@@ -85,26 +85,27 @@ export class BackgroundWorker {
       
       let questions: Question[] = [];
       
-      // Add 1 Current Events question if that topic is selected
+      // Add 80% Current Events questions if that topic is selected (4 out of 5)
       if (hasCurrentEvents) {
-        console.log(`[BackgroundWorker] Fetching Current Events via agentic scraping...`);
+        const ceCount = 4; // 80% of 5 questions
+        console.log(`[BackgroundWorker] Fetching ${ceCount} Current Events via agentic scraping (80% target)...`);
         
         try {
-          const { questions: ceQuestions, subtopic } = await fetchCurrentEventsQuestions();
+          const { questions: ceQuestions, subtopic } = await fetchCurrentEventsQuestions(ceCount);
           console.log(`[BackgroundWorker] Got ${ceQuestions.length} questions from ${subtopic}`);
           
           if (ceQuestions.length > 0) {
-            const usedQuestion = ceQuestions[0];
-            questions.push(usedQuestion);
-            // Mark this question as used to prevent repetition
-            markQuestionsUsed([usedQuestion]);
+            const questionsToUse = ceQuestions.slice(0, ceCount);
+            questions.push(...questionsToUse);
+            // Mark these questions as used to prevent repetition
+            markQuestionsUsed(questionsToUse);
           }
         } catch (error) {
           console.error("[BackgroundWorker] Current Events scraping failed:", error);
         }
       }
       
-      // Use the new QuestionMixer to fetch from multiple providers
+      // Use the new QuestionMixer to fetch remaining questions (~20%)
       const neededCount = 5 - questions.length;
       if (neededCount > 0 && otherTopics.length > 0) {
         console.log(`[BackgroundWorker] Fetching ${neededCount} questions from multiple providers for: ${otherTopics.join(", ")}`);

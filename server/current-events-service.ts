@@ -21,6 +21,56 @@ function isQuestionUsed(question: string, answer: string): boolean {
   return sharedQuestionHistory.isUsed(hash);
 }
 
+// Normalize answer text for comparison (handles alternate names, nicknames)
+function normalizeAnswer(text: string): string {
+  return text.toLowerCase()
+    .replace(/[^a-z0-9\s]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+// Check if two answers are potentially the same thing (alternate names)
+function answersOverlap(a: string, b: string): boolean {
+  const normA = normalizeAnswer(a);
+  const normB = normalizeAnswer(b);
+  
+  // Exact match after normalization
+  if (normA === normB) return true;
+  
+  // One contains the other (e.g., "Avatar 3" contains "Avatar")
+  if (normA.includes(normB) || normB.includes(normA)) return true;
+  
+  // Check for common patterns like "X: Subtitle" vs "X Subtitle" vs "X 2"
+  const wordsA = normA.split(' ');
+  const wordsB = normB.split(' ');
+  
+  // If first word matches and one has a number, likely same entity
+  if (wordsA[0] === wordsB[0] && wordsA.length > 1 && wordsB.length > 1) {
+    const hasNumberA = wordsA.some(w => /^\d+$/.test(w));
+    const hasNumberB = wordsB.some(w => /^\d+$/.test(w));
+    if (hasNumberA || hasNumberB) return true;
+  }
+  
+  return false;
+}
+
+// Validate and clean wrong answers to remove overlaps with correct answer
+function validateWrongAnswers(correctAnswer: string, wrongAnswers: string[]): string[] {
+  const validWrong: string[] = [];
+  
+  for (const wrong of wrongAnswers) {
+    if (!answersOverlap(correctAnswer, wrong)) {
+      // Also check against already-added wrong answers
+      const overlapsWithExisting = validWrong.some(existing => answersOverlap(existing, wrong));
+      if (!overlapsWithExisting) {
+        validWrong.push(wrong);
+      }
+    }
+  }
+  
+  return validWrong;
+}
+
 export function selectRandomSubtopic(): { subtopic: CurrentEventsSubtopic; url: string } {
   const subtopics = Object.keys(CURRENT_EVENTS_SUBTOPICS) as CurrentEventsSubtopic[];
   const randomIndex = Math.floor(Math.random() * subtopics.length);
@@ -183,6 +233,15 @@ CRITICAL REQUIREMENTS:
 6. Each question must be clearly answerable from the content
 7. Include 3 plausible but WRONG answers for multiple choice questions
 
+ANSWER QUALITY RULES (VERY IMPORTANT):
+- Use CANONICAL/OFFICIAL names only (e.g., "Avatar: Fire and Ash" NOT "Avatar 3")
+- Wrong answers must be COMPLETELY DIFFERENT from the correct answer (no alternate names, nicknames, or abbreviations of the same thing)
+- All 4 answer options must be MUTUALLY EXCLUSIVE - none should refer to the same entity
+- For movies: use the full official title (e.g., "Avatar: Fire and Ash" not "Avatar 3" or "Avatar sequel")
+- For people: use "Last Name" only (e.g., "Trump" not "Donald Trump" or "President Trump")
+- For teams: use the common team name (e.g., "Lakers" not "LA Lakers" or "Los Angeles Lakers")
+- NEVER include two options that could both be correct (like "Avatar 3" AND "Avatar: Fire and Ash")
+
 Session ID: ${randomSeed}
 
 ${contentForAI}
@@ -231,9 +290,16 @@ Important: Return ONLY the JSON array, no other text.`;
     const rawQuestions: Question[] = [];
     for (const q of parsed.slice(0, count)) {
       if (!isQuestionUsed(q.question, q.correctAnswer)) {
-        const wrongAnswers = q.wrongAnswers || [];
-        const allChoices = wrongAnswers.length >= 3 
-          ? shuffleArray([q.correctAnswer, ...wrongAnswers.slice(0, 3)])
+        const rawWrongAnswers = q.wrongAnswers || [];
+        // Validate wrong answers to remove any that overlap with correct answer
+        const validatedWrong = validateWrongAnswers(q.correctAnswer, rawWrongAnswers);
+        
+        if (validatedWrong.length < rawWrongAnswers.length) {
+          console.log(`[CurrentEvents] Filtered overlapping answers for: "${q.question}"`);
+        }
+        
+        const allChoices = validatedWrong.length >= 3 
+          ? shuffleArray([q.correctAnswer, ...validatedWrong.slice(0, 3)])
           : undefined;
         
         rawQuestions.push({
