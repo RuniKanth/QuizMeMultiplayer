@@ -354,36 +354,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
         }
         
-        // Fallback: Generate on-the-fly if no packets ready
+        // Fallback: Generate on-the-fly using FAST trivia APIs only (no slow Gemini)
         if (questions.length === 0) {
-          console.log(`[QuizMe] No pre-cached packets, generating ${questionCount} questions on-the-fly...`);
+          console.log(`[QuizMe] No pre-cached packets, FAST generating ${questionCount} questions from trivia APIs...`);
           
-          // Calculate Current Events count: at least 20% of questions, minimum 1
-          const currentEventsCount = Math.max(1, Math.ceil(questionCount * 0.2));
-          
-          // Select random topics
-          const allTopics = ["Current Events", "Sports", "Entertainment", "Lifestyle", "History", "Geography", "Civics", "Technology", "Business", "Stock Market"];
-          const shuffledTopics = allTopics.filter(t => t !== "Current Events").sort(() => Math.random() - 0.5);
-          selectedTopics = ["Current Events", ...shuffledTopics.slice(0, 4)];
+          // Select random topics (no Current Events for fast path)
+          const allTopics = ["Sports", "Entertainment", "Lifestyle", "History", "Geography", "Civics", "Technology", "Business"];
+          const shuffledTopics = allTopics.sort(() => Math.random() - 0.5);
+          selectedTopics = shuffledTopics.slice(0, 5);
           
           try {
-            // Get Current Events questions via agentic scraping (at least 20%)
-            for (let i = 0; i < currentEventsCount; i++) {
-              try {
-                const { questions: ceQuestions } = await fetchCurrentEventsQuestions();
-                if (ceQuestions.length > 0) {
-                  questions.push(ceQuestions[0]);
-                }
-              } catch (ceError) {
-                console.warn(`[QuizMe] Failed to get Current Events question ${i + 1}`);
-              }
-            }
-            
-            // Get remaining questions from multiple providers
-            const remainingCount = questionCount - questions.length;
-            const otherTopics = selectedTopics.filter(t => t !== "Current Events");
-            const mixedQuestions = await globalQuestionMixer.fetchMixedQuestions(otherTopics, remainingCount);
+            // FAST PATH: Use only trivia APIs (< 2 seconds vs 10-15 seconds for Gemini)
+            const mixedQuestions = await globalQuestionMixer.fetchMixedQuestions(selectedTopics, questionCount);
             questions.push(...mixedQuestions);
+            console.log(`[QuizMe] FAST PATH: Got ${questions.length} questions from trivia APIs`);
             
           } catch (error) {
             console.error("[QuizMe] On-the-fly generation failed:", error);
