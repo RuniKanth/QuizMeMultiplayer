@@ -129,13 +129,13 @@ export function Quiz({
   const isUrgent = timeLeft <= 20;
 
   return (
-    <div className="min-h-screen bg-background p-4 md:p-6">
-      {/* Logo - Fixed top center */}
-      <div className="fixed top-4 left-1/2 -translate-x-1/2 z-20 hidden md:block">
+    <div className="min-h-screen bg-background p-4 md:p-6 relative">
+      {/* Logo - Sticky top center for desktop (fixed doesn't work inside overflow-auto containers) */}
+      <div className="sticky top-4 left-0 right-0 z-50 hidden md:flex justify-center pointer-events-none" style={{ marginBottom: '-80px' }}>
         <img 
           src={quizMeLogo} 
           alt="QuizMe Pro" 
-          className="h-[60px] w-auto"
+          className="h-[60px] w-auto pointer-events-auto"
           data-testid="img-logo-quiz"
         />
       </div>
