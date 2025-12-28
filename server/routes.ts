@@ -272,8 +272,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
   };
 
+  // Flag to prevent concurrent game starts
+  let startGameInProgress = false;
+  
   // Game flow function
   const startGameFlow = async () => {
+    // GUARD: Prevent multiple concurrent game starts
+    const currentPhase = gameManager.getPhase();
+    if (currentPhase !== "lobby") {
+      console.log(`[GameFlow] Ignoring startGameFlow - game already in phase: ${currentPhase}`);
+      return;
+    }
+    
+    // GUARD: Prevent concurrent startGameFlow calls (race condition during question generation)
+    if (startGameInProgress) {
+      console.log("[GameFlow] Ignoring startGameFlow - another start is already in progress");
+      return;
+    }
+    
+    startGameInProgress = true;
+    
     try {
       const gameMode = gameManager.getGameMode();
       let selectedTopics: string[] = [];
@@ -438,6 +456,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const state = gameManager.getState();
           const anyoneAnswered = state.players.some(p => Object.keys(p.answers).length > 0);
           
+          // Clear the in-progress flag since game is ending
+          startGameInProgress = false;
+          
           if (!anyoneAnswered) {
             // No one played, just reset the game
             console.log("No one submitted answers, resetting game");
@@ -484,6 +505,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }, quizDurationMs);
       }, 3000); // 3 second countdown showing topics
     } catch (error) {
+      // Clear the in-progress flag on error
+      startGameInProgress = false;
       console.error("Error during game flow:", error);
       broadcast({
         type: "error",
@@ -653,6 +676,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
               console.log("[GameFlow] Cleared previous quiz timer before starting new game");
             }
             
+            // Clear the in-progress flag so a new game can start
+            startGameInProgress = false;
+            
             // Reset game but keep players
             gameManager.resetForNewRound();
             
@@ -752,6 +778,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
             quizTimer = null;
           }
           
+          // Clear in-progress flag so new games can start
+          startGameInProgress = false;
+          
           // Full reset - clears players but keeps admin settings
           gameManager.reset();
           console.log("[GameManager] All players left. Game reset to lobby.");
@@ -768,6 +797,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
             clearTimeout(quizTimer);
             quizTimer = null;
           }
+          
+          // Clear in-progress flag so new games can start
+          startGameInProgress = false;
           
           // Reset to lobby but keep remaining players
           gameManager.resetToLobby();
