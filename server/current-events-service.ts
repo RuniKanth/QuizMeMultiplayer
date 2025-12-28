@@ -164,10 +164,12 @@ Generate questions from these 4 categories with roughly equal distribution:
 CRITICAL REQUIREMENTS:
 1. Questions MUST be about events that occurred between ${thirtyDaysAgoStr} and ${todayStr}
 2. DO NOT create questions about events older than 30 days
-3. You may use your knowledge of current events - search and find the most recent news
-4. Each answer should be 1-3 words maximum (names, numbers, teams, etc.)
-5. Include a "category" field with one of: "General News", "Entertainment", "Sports", "Politics"
-6. IMPORTANT: If a question mentions a date or month, ALWAYS include the year (e.g., "December 2024" NOT just "December")
+3. ANTI-HALLUCINATION: Only create questions about events you are 100% CERTAIN actually happened
+4. DO NOT invent, fabricate, or speculate about events - if unsure, skip that topic
+5. DO NOT create questions about future scheduled events as if they already happened
+6. Each answer should be 1-3 words maximum (names, numbers, teams, etc.)
+7. Include a "category" field with one of: "General News", "Entertainment", "Sports", "Politics"
+8. IMPORTANT: If a question mentions a date or month, ALWAYS include the year (e.g., "December 2024" NOT just "December")
 
 ANSWER QUALITY RULES:
 - Use CANONICAL/OFFICIAL names only (e.g., "Avatar: Fire and Ash" NOT "Avatar 3")
@@ -211,6 +213,9 @@ async function generateWithGemini(count: number): Promise<Question[]> {
       const response = await gemini.models.generateContent({
         model,
         contents: prompt,
+        config: {
+          temperature: 0.2, // Low temperature to reduce hallucination
+        },
       });
       
       const responseText = response.text || "";
@@ -254,7 +259,7 @@ async function generateWithOpenAI(count: number): Promise<Question[]> {
   const response = await openai.chat.completions.create({
     model: "gpt-4o",
     messages: [{ role: "user", content: prompt }],
-    temperature: 0.7,
+    temperature: 0.2, // Low temperature to reduce hallucination
   });
   
   const responseText = response.choices[0]?.message?.content || "";
@@ -323,6 +328,9 @@ Return ONLY a valid JSON array:
           const response = await gemini.models.generateContent({
             model,
             contents: prompt,
+            config: {
+              temperature: 0.2, // Low temperature to reduce hallucination
+            },
           });
           
           const responseText = response.text || "";
