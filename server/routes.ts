@@ -810,6 +810,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
             state: gameManager.getState(),
           });
         }
+        // If we're in lobby but below min players and a start was in progress, clear the flag
+        else if (currentPhase === "lobby" && remainingPlayers < minPlayers && startGameInProgress) {
+          startGameInProgress = false;
+          console.log(`[GameManager] Below min players during lobby. Cleared in-progress flag.`);
+          
+          broadcast({
+            type: "game_state",
+            state: gameManager.getState(),
+          });
+        }
         // Otherwise just broadcast updated state
         else {
           broadcast({
