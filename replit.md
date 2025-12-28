@@ -1,79 +1,259 @@
-# QuizMe - Real-time Multiplayer Quiz Game
+# QuizMe Pro - Real-time Multiplayer Trivia Game
 
 ## Overview
 
-QuizMe is a real-time multiplayer quiz game that dynamically generates AI-powered questions based on current news and selected topics. It supports 2-4 players through distinct game phases: lobby, topic reveal, countdown, quiz rounds, and results. The application leverages WebSocket connections for real-time synchronization, AI services (OpenAI and Perplexity) for question generation, and a modern React frontend with TypeScript. Its core ambition is to provide engaging, up-to-date quiz content with a seamless multiplayer experience.
+QuizMe Pro is a real-time multiplayer trivia game designed for corporate team building. It supports 2-4 players competing through synchronized game phases with AI-powered question generation and verified trivia from multiple APIs. The application prioritizes reliability with graceful fallbacks and anti-hallucination safeguards.
+
+**Core Value Proposition:** Engaging, up-to-date quiz content with seamless multiplayer experience and fair partial credit scoring.
+
+---
+
+## Game Modes
+
+### 1. General Knowledge Mode
+- **Composition:** 20% Current Events (from last 30 days) + 80% Trivia from verified APIs
+- **Question Format:** 75% Multiple Choice, 25% Text-based
+- **Question Count:** Configurable 5-15 questions per game
+
+### 2. Company IQ Mode (Planned)
+- Custom questions for company-specific knowledge
+- Not yet fully implemented
+
+---
+
+## AI Architecture
+
+### Primary AI Pipeline (Current Events - 20% of questions)
+
+**Model Fallback Chain:**
+1. **Gemini 2.5-pro** (Primary) - Google's flagship model for current events
+2. **Gemini 2.0-flash** (Fallback) - User has unlimited RPD on this model
+3. **Trivia APIs only** (Final fallback) - Game continues with 100% trivia if AI unavailable
+
+**Key Files:**
+- `server/current-events-service.ts` - Gemini integration with fallback logic
+- `server/multi-model-client.ts` - Multi-model client abstraction
+
+**Anti-Hallucination Safeguards:**
+- Temperature set to **0.2** for all AI calls (low creativity, high accuracy)
+- Explicit prompt constraints: "DO NOT create questions about future scheduled events as if they already happened"
+- Questions must reference verifiable events from the last 30 days
+- Category distribution enforced across: World News, Sports, Entertainment, Technology, Science, Business
+
+### Answer Evaluation AI
+
+**Model:** OpenAI GPT-4o-mini (fast, cost-effective)
+**File:** `server/ai-game-master.ts`
+
+**Partial Credit System (Three-Tier Logic):**
+1. **Fast Local Checks (No AI cost):**
+   - Exact match → Correct
+   - Levenshtein similarity ≥90% → Correct (handles typos like "Mumtaz" vs "Mumtaj")
+   - Levenshtein similarity 70-89% → Partial credit
+   - Partial name match → Partial credit (e.g., "Thomas" for "Thomas Edison")
+   - Substring match → Partial credit (player answer contained in correct answer)
+
+2. **AI Evaluation (Only if local checks fail):**
+   - GPT-4o-mini evaluates semantic equivalence
+   - Generous with synonyms, abbreviations, alternate names
+
+### Models NOT Currently Used
+
+- **Perplexity API:** Was configured but NOT used for question generation. The Perplexity integration exists in `server/ai.ts` but the current events pipeline uses Gemini's built-in knowledge instead.
+
+---
+
+## Trivia API Integration
+
+### Multi-Provider System (80% of General Knowledge questions)
+
+**Providers:**
+1. **OpenTriviaDB** - Primary source, multiple categories
+2. **The Trivia API** - Secondary source, good variety
+3. **jService** - Jeopardy-style clues for text questions
+
+**Key Features:**
+- Parallel fetching from 3 categories per provider for topic diversity
+- Smart deduplication using question hashing (`server/question-history.ts`)
+- Weighted distribution across providers
+- HTML entity decoding for clean question text
+
+**Category Mapping:**
+- Sports, Entertainment, Lifestyle, History, Geography, Civics, Technology, Business
+
+---
+
+## Real-time Architecture
+
+### WebSocket Communication
+- **Library:** `ws` (raw WebSocket, not Socket.io)
+- **Protocol:** JSON-based message types
+- **File:** `server/routes.ts` (WebSocket handler)
+
+### Game State Management
+- **In-memory storage** via `GameManager` class
+- **No database persistence** for game state (ephemeral by design)
+- **Cheating prevention:** Correct answers stored server-side only until results phase
+
+### Game Phases
+1. **Lobby** - Players join, admin configures game
+2. **TopicReveal** - Show selected topics
+3. **Countdown** - 3-2-1 before questions
+4. **Quiz** - Questions displayed one at a time, real-time scoring
+5. **Results** - Final scoreboard with question review
+
+---
+
+## Frontend Architecture
+
+### Stack
+- **Framework:** React 18 with TypeScript
+- **Build Tool:** Vite
+- **Routing:** Wouter (lightweight client-side routing)
+- **State:** React hooks + TanStack Query v5 (primarily WebSockets for real-time)
+- **Styling:** Tailwind CSS + shadcn/ui (Radix UI primitives)
+
+### Key Components
+- `client/src/pages/Home.tsx` - Main game interface
+- `client/src/components/Quiz.tsx` - Question display and answering
+- `client/src/components/Lobby.tsx` - Pre-game player gathering
+- `client/src/components/Results.tsx` - End-game scoreboard
+
+### Design System
+- **Fonts:** Inter (body), Space Grotesk (headings)
+- **Icons:** Lucide React
+- **Inspiration:** Kahoot, Linear, Discord
+- **Dark/Light Mode:** Theme provider with localStorage sync
+
+---
+
+## Backend Architecture
+
+### Stack
+- **Runtime:** Node.js
+- **Framework:** Express.js
+- **Database:** PostgreSQL (Neon) via Drizzle ORM (configured but minimal usage)
+- **Validation:** Zod schemas
+
+### Key Files
+- `server/routes.ts` - HTTP and WebSocket endpoints
+- `server/game-manager.ts` - Game state orchestration
+- `server/question-orchestrator.ts` - Coordinates question generation
+- `server/current-events-service.ts` - Gemini-powered current events
+- `server/trivia-providers.ts` - Multi-API trivia fetching
+- `server/ai-game-master.ts` - Answer evaluation with partial credit
+
+---
+
+## Major Design Decisions
+
+### 1. AI Model Selection
+**Decision:** Use Gemini over Perplexity for current events
+**Rationale:** Gemini models have built-in knowledge of recent events without requiring web search API calls. User has unlimited RPD on gemini-2.0-flash.
+
+### 2. Anti-Hallucination Strategy
+**Decision:** Temperature 0.2 + explicit prompt constraints
+**Rationale:** Low temperature reduces creative fabrication. Prompts explicitly forbid creating questions about future events as if they happened.
+
+### 3. Partial Credit System
+**Decision:** Three-tier evaluation (local → local → AI)
+**Rationale:** Fast local checks handle 90%+ of cases without AI costs. "Thomas" for "Thomas Edison" now correctly gives partial credit via substring/word matching.
+
+### 4. Graceful Degradation
+**Decision:** Game works with trivia-only if AI quotas exceeded
+**Rationale:** Corporate events cannot fail. If Gemini is unavailable, game continues with 100% trivia API questions.
+
+### 5. Desktop Logo Positioning
+**Decision:** Use `sticky` instead of `fixed` positioning
+**Rationale:** `fixed` positioning doesn't work correctly inside `overflow-auto` scroll containers. Sticky respects the scroll container.
+
+### 6. Question Diversity
+**Decision:** Fetch from 3 categories in parallel per trivia provider
+**Rationale:** Ensures topic variety even when specific topics map to the same category ID.
+
+---
+
+## Environment Variables
+
+### Required
+- `OPENAI_API_KEY` - For answer evaluation (GPT-4o-mini)
+- `GEMINI_API_KEY` - For current events generation
+
+### Optional
+- `DATABASE_URL` - PostgreSQL connection (Neon)
+- `PERPLEXITY_API_KEY` - Configured but not actively used
+- `SESSION_SECRET` - For session management
+
+---
+
+## Key npm Packages
+
+### Frontend
+- `@tanstack/react-query` - Server state management
+- `@radix-ui/*` - Accessible UI primitives
+- `wouter` - Client-side routing
+- `tailwindcss` - CSS framework
+- `framer-motion` - Animations
+
+### Backend
+- `express` - Web server
+- `ws` - WebSocket server
+- `drizzle-orm` - Database ORM
+- `@google/genai` - Gemini AI SDK
+- `openai` - OpenAI API client
+- `zod` - Schema validation
+- `uuid` - Unique ID generation
+
+---
+
+## File Structure
+
+```
+├── client/
+│   ├── src/
+│   │   ├── components/     # React components
+│   │   ├── pages/          # Route pages
+│   │   ├── hooks/          # Custom hooks
+│   │   └── lib/            # Utilities
+├── server/
+│   ├── routes.ts           # API + WebSocket endpoints
+│   ├── game-manager.ts     # Game state management
+│   ├── current-events-service.ts  # Gemini integration
+│   ├── trivia-providers.ts # Multi-API trivia
+│   ├── ai-game-master.ts   # Answer evaluation
+│   ├── question-orchestrator.ts   # Question coordination
+│   └── question-history.ts # Deduplication
+├── shared/
+│   └── schema.ts           # Drizzle schema + types
+└── replit.md               # This documentation
+```
+
+---
 
 ## User Preferences
 
-Preferred communication style: Simple, everyday language.
+- **Communication Style:** Simple, everyday language
+- **Technical Approach:** Prioritize reliability over features
+- **Cost Awareness:** User monitors AI API costs closely
 
-## System Architecture
+---
 
-### UI/UX Decisions
+## Known Limitations
 
-The frontend is built with React and TypeScript, utilizing Vite for fast development. It employs `shadcn/ui` based on Radix UI primitives and Tailwind CSS, adhering to Material Design principles with inspirations from Kahoot, Linear, and Discord. Typography uses Inter and Space Grotesk. The UI supports distinct game phases: Lobby, TopicReveal, Countdown, Quiz, and Results, each with tailored components and animations.
+1. Company IQ mode not fully implemented
+2. Minimum 2 players required to start
+3. No persistent game history (games are ephemeral)
+4. Perplexity integration exists but unused
 
-### Technical Implementations
+---
 
-**Frontend:**
-- **Framework:** React with TypeScript.
-- **Routing:** Wouter for client-side routing.
-- **State Management:** React hooks for local state, TanStack Query for API data (though WebSockets are primary).
-- **Styling:** Tailwind CSS with custom design tokens.
+## Future Considerations
 
-**Backend:**
-- **Server:** Express.js on Node.js.
-- **Real-time Communication:** `ws` library for WebSocket connections, using a JSON-based message protocol.
-- **Game State Management:** In-memory `GameManager` class handles ephemeral game state; no persistent database currently. Correct answers are stored server-side only until the results phase to prevent cheating.
-- **Multi-Agent Question Factory:** Uses multiple AI models (OpenAI, Gemini) in parallel for question generation. It pre-caches multiple question packets to ensure instant game starts and uses a unified AI client for model agnosticism. Features automatic failover if one AI model fails.
-- **Multi-Provider Trivia System:** Integrates OpenTriviaDB, The Trivia API, and jService for diverse questions. Includes smart deduplication and a weighted distribution strategy.
+1. Single-player mode (planned for remix/branch)
+2. Company IQ custom question upload
+3. Persistent leaderboards
+4. Tournament mode
 
-**AI Integration:**
-- **Question Generation Pipeline:** Background workers continuously generate questions using Perplexity for news search (`sonar` model, `search_recency_filter: "week"`) and OpenAI (GPT-5) for natural language question creation.
-- **Question Quality:** AI prompts enforce canonical names, mutually exclusive choices, and single definitive answers. Server-side validation filters overlapping incorrect answers.
-- **Current Events Agentic Feature:** Intelligently scrapes news from sources like news.google.com, espn.com, and msn.com/entertainment to generate fresh, relevant questions. Tracks used questions to prevent repetition.
+---
 
-### Feature Specifications
-
-- **Configurable Question Count:** Admin can set 5-15 questions per game, with 75% multiple choice and 25% text-based.
-- **Admin Console:** A dedicated `/admin` route allows configuration of player settings (min/max players), game modes (General Knowledge, Screen Scrape), and real-time broadcasting of settings.
-- **Website Scrape Validation:** Live URL validation checks if a website allows screen scraping before a "Screen Scrape" game starts, providing visual feedback.
-- **Question History:** A shared `QuestionHistoryStore` singleton prevents question repetition across games and generation paths.
-- **Loading States:** "We are getting things ready..." message with spinner for improved user experience during game setup.
-- **Comprehensive Results:** Displays all questions, correct answers, and player performance with correct/incorrect indicators and a sorted scoreboard.
-- **"Play Again" Functionality:** Allows quick game restarts, leveraging pre-cached question packets for near-instant new games.
-
-## External Dependencies
-
-### Third-Party Services
-
--   **OpenAI API:** For advanced natural language question generation (GPT-5).
--   **Perplexity API:** For real-time news search and summarization.
--   **OpenTriviaDB, The Trivia API, jService (Jeopardy):** External trivia question sources.
-
-### Key npm Packages
-
-**Frontend:**
--   `@tanstack/react-query`: Server state management.
--   `@radix-ui/*`: Accessible UI primitives.
--   `wouter`: Lightweight client-side routing.
--   `tailwindcss`: CSS framework.
-
-**Backend:**
--   `express`: Web server framework.
--   `ws`: WebSocket server.
--   `drizzle-orm`, `@neondatabase/serverless`: Configured for future PostgreSQL integration.
--   `openai`: OpenAI API client.
--   `zod`: Schema validation.
-
-### Environment Variables
-
--   `OPENAI_API_KEY`
--   `PERPLEXITY_API_KEY`
--   `DATABASE_URL` (optional for current functionality)
-
-### Design Assets
-
--   **Fonts:** Inter and Space Grotesk (Google Fonts).
--   **Icons:** Lucide React.
+*Last Updated: December 2024*
