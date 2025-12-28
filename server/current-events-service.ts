@@ -193,8 +193,9 @@ Return ONLY a valid JSON array with exactly ${count} objects:
 Important: Return ONLY the JSON array, no other text.`;
 }
 
-// Gemini models with fallback chain: gemini-2.5-flash first (latest), then gemini-2.0-flash (unlimited RPD)
-const GEMINI_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash"] as const;
+// Gemini models with fallback chain (from user's Google AI Studio)
+// gemini-2.5-pro first, then gemini-2.0-flash (user has unlimited RPD for this)
+const GEMINI_MODELS = ["gemini-2.5-pro", "gemini-2.0-flash"] as const;
 
 // PRIMARY: Gemini auto-sources current events (no web scraping)
 async function generateWithGemini(count: number): Promise<Question[]> {
