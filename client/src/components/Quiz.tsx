@@ -135,7 +135,7 @@ export function Quiz({
         <img 
           src={quizMeLogo} 
           alt="QuizMe Pro" 
-          className="h-18 w-auto"
+          className="h-[60px] w-auto"
           data-testid="img-logo-quiz"
         />
       </div>
