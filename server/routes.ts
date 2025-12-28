@@ -645,6 +645,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
 
           case "play_again": {
+            // IMPORTANT: Clear any existing quiz timer from previous game
+            // This prevents the old timer from firing and ending the new game early
+            if (quizTimer) {
+              clearTimeout(quizTimer);
+              quizTimer = null;
+              console.log("[GameFlow] Cleared previous quiz timer before starting new game");
+            }
+            
             // Reset game but keep players
             gameManager.resetForNewRound();
             
