@@ -2,6 +2,42 @@ import OpenAI from "openai";
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
+// Calculate Levenshtein distance between two strings
+function levenshteinDistance(a: string, b: string): number {
+  const matrix: number[][] = [];
+  
+  for (let i = 0; i <= b.length; i++) {
+    matrix[i] = [i];
+  }
+  for (let j = 0; j <= a.length; j++) {
+    matrix[0][j] = j;
+  }
+  
+  for (let i = 1; i <= b.length; i++) {
+    for (let j = 1; j <= a.length; j++) {
+      if (b.charAt(i - 1) === a.charAt(j - 1)) {
+        matrix[i][j] = matrix[i - 1][j - 1];
+      } else {
+        matrix[i][j] = Math.min(
+          matrix[i - 1][j - 1] + 1,
+          matrix[i][j - 1] + 1,
+          matrix[i - 1][j] + 1
+        );
+      }
+    }
+  }
+  
+  return matrix[b.length][a.length];
+}
+
+// Calculate similarity ratio (0-1)
+function stringSimilarity(a: string, b: string): number {
+  const maxLen = Math.max(a.length, b.length);
+  if (maxLen === 0) return 1;
+  const distance = levenshteinDistance(a, b);
+  return 1 - distance / maxLen;
+}
+
 /**
  * AI Game Master - Provides intelligent quiz enhancements
  * - Natural language answer evaluation
@@ -49,6 +85,32 @@ export async function evaluateAnswer(
       partialCredit: false,
       confidence: 1.0,
       reasoning: "Multiple choice selection does not match",
+    };
+  }
+  
+  // Fast path: Very high similarity (>= 90%) = correct (handles typos like "Mumtaz" vs "Mumtaj")
+  const similarityToCorrect = stringSimilarity(playerTrimmed, correctTrimmed);
+  const similarityToFull = stringSimilarity(playerTrimmed, fullTrimmed);
+  const bestSimilarity = Math.max(similarityToCorrect, similarityToFull);
+  
+  if (bestSimilarity >= 0.9) {
+    console.log(`[AI Game Master] High similarity (${(bestSimilarity * 100).toFixed(0)}%): "${playerAnswer}" ≈ "${correctAnswer}" -> CORRECT`);
+    return {
+      isCorrect: true,
+      partialCredit: false,
+      confidence: bestSimilarity,
+      reasoning: `High similarity match (${(bestSimilarity * 100).toFixed(0)}%)`,
+    };
+  }
+  
+  // Medium similarity (70-89%) = partial credit
+  if (bestSimilarity >= 0.7) {
+    console.log(`[AI Game Master] Medium similarity (${(bestSimilarity * 100).toFixed(0)}%): "${playerAnswer}" ~ "${correctAnswer}" -> PARTIAL`);
+    return {
+      isCorrect: false,
+      partialCredit: true,
+      confidence: bestSimilarity,
+      reasoning: `Partial match (${(bestSimilarity * 100).toFixed(0)}% similar)`,
     };
   }
   
