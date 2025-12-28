@@ -114,6 +114,45 @@ export async function evaluateAnswer(
     };
   }
   
+  // Fast path: Check if player answer is a significant part of the correct answer (partial name match)
+  // e.g., "Thomas" for "Thomas Edison", "Washington" for "George Washington"
+  const correctWords = correctTrimmed.split(/\s+/);
+  const fullWords = fullTrimmed.split(/\s+/);
+  const allCorrectWords = Array.from(new Set(correctWords.concat(fullWords)));
+  
+  // Check if player's answer matches any word in the correct answer (and answer has multiple words)
+  if (allCorrectWords.length > 1) {
+    const playerWords = playerTrimmed.split(/\s+/);
+    
+    // Check if any player word matches a correct word with high similarity
+    for (const playerWord of playerWords) {
+      for (const correctWord of allCorrectWords) {
+        const wordSimilarity = stringSimilarity(playerWord, correctWord);
+        // If player word is at least 3 chars and matches a correct word well
+        if (playerWord.length >= 3 && wordSimilarity >= 0.85) {
+          console.log(`[AI Game Master] Partial name match: "${playerAnswer}" contains "${correctWord}" from "${correctAnswer}" -> PARTIAL`);
+          return {
+            isCorrect: false,
+            partialCredit: true,
+            confidence: 0.75,
+            reasoning: `Partial name match: "${playerWord}" matches "${correctWord}"`,
+          };
+        }
+      }
+    }
+    
+    // Also check if player answer is contained in correct answer
+    if (playerTrimmed.length >= 3 && (correctTrimmed.includes(playerTrimmed) || fullTrimmed.includes(playerTrimmed))) {
+      console.log(`[AI Game Master] Substring match: "${playerAnswer}" is part of "${correctAnswer}" -> PARTIAL`);
+      return {
+        isCorrect: false,
+        partialCredit: true,
+        confidence: 0.7,
+        reasoning: `Player answer is contained in correct answer`,
+      };
+    }
+  }
+  
   // For text answers, use AI for flexible matching (but with faster model)
   try {
     const response = await openai.chat.completions.create({
