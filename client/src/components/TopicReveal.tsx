@@ -33,26 +33,44 @@ export function TopicReveal({ topics, countdownStartTime }: TopicRevealProps) {
           data-testid="img-logo-gameplay"
         />
       </div>
+      
+      {countdownStartTime && (
+        <div className="flex justify-center py-4">
+          <div className="text-center">
+            <p className="text-sm md:text-base text-muted-foreground mb-1">Starting game in</p>
+            <div
+              data-testid="text-countdown"
+              className="font-display text-5xl md:text-6xl font-bold text-primary"
+              style={{
+                animation: "pulse 1s ease-in-out infinite",
+              }}
+            >
+              {timeLeft}
+            </div>
+          </div>
+        </div>
+      )}
+      
       <div className="flex-1 flex items-center justify-center">
         <div className="w-full max-w-6xl mx-auto text-center">
-          <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-primary/10 mb-6">
-            <Sparkles className="w-10 h-10 text-primary" />
+          <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 mb-4">
+            <Sparkles className="w-8 h-8 text-primary" />
           </div>
         
         <h1
           data-testid="text-topic-announcement"
-          className="font-display text-3xl md:text-4xl font-semibold text-foreground mb-8"
+          className="font-display text-2xl md:text-3xl font-semibold text-foreground mb-6"
         >
           I have selected the following topics today
         </h1>
 
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 max-w-5xl mx-auto mb-12">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 max-w-5xl mx-auto">
           {topics.map((topic, index) => (
             <Badge
               key={index}
               data-testid={`badge-topic-${index}`}
               variant="outline"
-              className="px-6 py-4 text-lg font-medium border-2 rounded-full justify-center hover-elevate"
+              className="px-4 py-3 text-base font-medium border-2 rounded-full justify-center hover-elevate"
               style={{
                 animationDelay: `${index * 100}ms`,
                 animation: "fadeIn 0.5s ease-out forwards",
@@ -63,23 +81,6 @@ export function TopicReveal({ topics, countdownStartTime }: TopicRevealProps) {
             </Badge>
           ))}
         </div>
-
-        {countdownStartTime && (
-          <div className="fixed inset-0 flex items-center justify-center z-50 pointer-events-none">
-            <div className="text-center bg-background/90 backdrop-blur-sm rounded-2xl p-8 md:p-12 shadow-lg">
-              <p className="text-lg md:text-xl text-muted-foreground mb-2 md:mb-4">Starting game in</p>
-              <div
-                data-testid="text-countdown"
-                className="font-display text-8xl md:text-9xl font-bold text-primary"
-                style={{
-                  animation: "pulse 1s ease-in-out infinite",
-                }}
-              >
-                {timeLeft}
-              </div>
-            </div>
-          </div>
-        )}
 
         <style>{`
           @keyframes fadeIn {
