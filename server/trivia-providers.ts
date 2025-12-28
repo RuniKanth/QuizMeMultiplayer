@@ -71,9 +71,10 @@ const OPENTDB_CATEGORY_MAP: Record<string, number[]> = {
 };
 
 export async function fetchFromOpenTDB(topics: string[], count: number): Promise<NormalizedQuestion[]> {
-  const questions: NormalizedQuestion[] = [];
+  const allQuestions: NormalizedQuestion[] = [];
   
   try {
+    // Get unique category IDs for each topic to ensure diversity
     const categoryIds: number[] = [];
     for (const topic of topics) {
       const ids = OPENTDB_CATEGORY_MAP[topic];
@@ -83,55 +84,71 @@ export async function fetchFromOpenTDB(topics: string[], count: number): Promise
     }
     
     if (categoryIds.length === 0) {
-      categoryIds.push(9);
+      categoryIds.push(9, 22, 23); // General, Geography, History as fallback
     }
     
-    const selectedCategory = categoryIds[Math.floor(Math.random() * categoryIds.length)];
+    // Fetch from MULTIPLE categories in parallel for topic diversity
+    const uniqueCategories = Array.from(new Set(categoryIds)).slice(0, 3); // Max 3 categories
+    const questionsPerCategory = Math.ceil(count / uniqueCategories.length) + 2;
     
-    const url = new URL('https://opentdb.com/api.php');
-    url.searchParams.set('amount', Math.min(count * 2, 50).toString());
-    url.searchParams.set('category', selectedCategory.toString());
-    url.searchParams.set('type', 'multiple');
+    console.log(`[OpenTDB] Fetching from ${uniqueCategories.length} categories: ${uniqueCategories.join(", ")}`);
     
-    console.log(`[OpenTDB] Fetching ${count} questions from category ${selectedCategory}`);
+    const fetchPromises = uniqueCategories.map(async (categoryId) => {
+      try {
+        const url = new URL('https://opentdb.com/api.php');
+        url.searchParams.set('amount', Math.min(questionsPerCategory, 15).toString());
+        url.searchParams.set('category', categoryId.toString());
+        url.searchParams.set('type', 'multiple');
+        
+        const response = await fetch(url.toString());
+        if (!response.ok) {
+          console.error(`[OpenTDB] HTTP error for category ${categoryId}: ${response.status}`);
+          return [];
+        }
+        
+        const data = await response.json();
+        if (data.response_code !== 0) {
+          console.error(`[OpenTDB] API error code for category ${categoryId}: ${data.response_code}`);
+          return [];
+        }
+        
+        const questions: NormalizedQuestion[] = [];
+        for (const q of data.results) {
+          const decodedQuestion = decodeHTMLEntities(q.question);
+          const correctAnswer = decodeHTMLEntities(q.correct_answer);
+          const incorrectAnswers = q.incorrect_answers.map(decodeHTMLEntities);
+          const allChoices = shuffleArray([correctAnswer, ...incorrectAnswers]);
+          
+          questions.push({
+            id: uuidv4(),
+            question: decodedQuestion,
+            correctAnswer,
+            fullAnswer: correctAnswer,
+            type: "multiple_choice",
+            choices: allChoices,
+            category: q.category,
+            provider: "opentdb",
+            hash: generateQuestionHash(decodedQuestion, correctAnswer),
+          });
+        }
+        return questions;
+      } catch (error) {
+        console.error(`[OpenTDB] Error for category ${categoryId}:`, error);
+        return [];
+      }
+    });
     
-    const response = await fetch(url.toString());
-    if (!response.ok) {
-      console.error(`[OpenTDB] HTTP error: ${response.status}`);
-      return [];
+    const results = await Promise.all(fetchPromises);
+    for (const questions of results) {
+      allQuestions.push(...questions);
     }
     
-    const data = await response.json();
-    if (data.response_code !== 0) {
-      console.error(`[OpenTDB] API error code: ${data.response_code}`);
-      return [];
-    }
-    
-    for (const q of data.results) {
-      const decodedQuestion = decodeHTMLEntities(q.question);
-      const correctAnswer = decodeHTMLEntities(q.correct_answer);
-      const incorrectAnswers = q.incorrect_answers.map(decodeHTMLEntities);
-      const allChoices = shuffleArray([correctAnswer, ...incorrectAnswers]);
-      
-      questions.push({
-        id: uuidv4(),
-        question: decodedQuestion,
-        correctAnswer,
-        fullAnswer: correctAnswer,
-        type: "multiple_choice",
-        choices: allChoices,
-        category: q.category,
-        provider: "opentdb",
-        hash: generateQuestionHash(decodedQuestion, correctAnswer),
-      });
-    }
-    
-    console.log(`[OpenTDB] Fetched ${questions.length} questions`);
+    console.log(`[OpenTDB] Fetched ${allQuestions.length} questions from ${uniqueCategories.length} categories`);
   } catch (error) {
     console.error('[OpenTDB] Error:', error);
   }
   
-  return shuffleArray(questions).slice(0, count);
+  return shuffleArray(allQuestions).slice(0, count);
 }
 
 const TRIVIAAPI_CATEGORY_MAP: Record<string, string[]> = {
@@ -147,56 +164,73 @@ const TRIVIAAPI_CATEGORY_MAP: Record<string, string[]> = {
 };
 
 export async function fetchFromTheTriviaAPI(topics: string[], count: number): Promise<NormalizedQuestion[]> {
-  const questions: NormalizedQuestion[] = [];
+  const allQuestions: NormalizedQuestion[] = [];
   
   try {
     const categories: string[] = [];
     for (const topic of topics) {
       const cats = TRIVIAAPI_CATEGORY_MAP[topic];
       if (cats) {
-        categories.push(...cats);
+        // Pick one random category per topic for diversity
+        categories.push(cats[Math.floor(Math.random() * cats.length)]);
       }
     }
     
-    const uniqueCategories = Array.from(new Set(categories));
-    const selectedCategory = uniqueCategories.length > 0 
-      ? uniqueCategories[Math.floor(Math.random() * uniqueCategories.length)]
-      : "general_knowledge";
-    
-    const url = `https://the-trivia-api.com/v2/questions?limit=${Math.min(count * 2, 50)}&categories=${selectedCategory}`;
-    
-    console.log(`[TheTriviaAPI] Fetching ${count} questions from category ${selectedCategory}`);
-    
-    const response = await fetch(url);
-    if (!response.ok) {
-      console.error(`[TheTriviaAPI] HTTP error: ${response.status}`);
-      return [];
+    const uniqueCategories = Array.from(new Set(categories)).slice(0, 3); // Max 3 categories
+    if (uniqueCategories.length === 0) {
+      uniqueCategories.push("general_knowledge", "geography", "history");
     }
     
-    const data = await response.json();
+    const questionsPerCategory = Math.ceil(count / uniqueCategories.length) + 2;
     
-    for (const q of data) {
-      const allChoices = shuffleArray([q.correctAnswer, ...q.incorrectAnswers]);
-      
-      questions.push({
-        id: uuidv4(),
-        question: q.question.text,
-        correctAnswer: q.correctAnswer,
-        fullAnswer: q.correctAnswer,
-        type: "multiple_choice",
-        choices: allChoices,
-        category: q.category,
-        provider: "thetriviaapi",
-        hash: generateQuestionHash(q.question.text, q.correctAnswer),
-      });
+    console.log(`[TheTriviaAPI] Fetching from ${uniqueCategories.length} categories: ${uniqueCategories.join(", ")}`);
+    
+    const fetchPromises = uniqueCategories.map(async (category) => {
+      try {
+        const url = `https://the-trivia-api.com/v2/questions?limit=${Math.min(questionsPerCategory, 15)}&categories=${category}`;
+        
+        const response = await fetch(url);
+        if (!response.ok) {
+          console.error(`[TheTriviaAPI] HTTP error for ${category}: ${response.status}`);
+          return [];
+        }
+        
+        const data = await response.json();
+        const questions: NormalizedQuestion[] = [];
+        
+        for (const q of data) {
+          const allChoices = shuffleArray([q.correctAnswer, ...q.incorrectAnswers]);
+          
+          questions.push({
+            id: uuidv4(),
+            question: q.question.text,
+            correctAnswer: q.correctAnswer,
+            fullAnswer: q.correctAnswer,
+            type: "multiple_choice",
+            choices: allChoices,
+            category: q.category,
+            provider: "thetriviaapi",
+            hash: generateQuestionHash(q.question.text, q.correctAnswer),
+          });
+        }
+        return questions;
+      } catch (error) {
+        console.error(`[TheTriviaAPI] Error for ${category}:`, error);
+        return [];
+      }
+    });
+    
+    const results = await Promise.all(fetchPromises);
+    for (const questions of results) {
+      allQuestions.push(...questions);
     }
     
-    console.log(`[TheTriviaAPI] Fetched ${questions.length} questions`);
+    console.log(`[TheTriviaAPI] Fetched ${allQuestions.length} questions from ${uniqueCategories.length} categories`);
   } catch (error) {
     console.error('[TheTriviaAPI] Error:', error);
   }
   
-  return shuffleArray(questions).slice(0, count);
+  return shuffleArray(allQuestions).slice(0, count);
 }
 
 const JSERVICE_CATEGORIES = [
