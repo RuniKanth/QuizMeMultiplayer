@@ -193,31 +193,55 @@ Return ONLY a valid JSON array with exactly ${count} objects:
 Important: Return ONLY the JSON array, no other text.`;
 }
 
+// Gemini models with fallback chain: gemini-2.5-flash first (latest), then gemini-2.0-flash (unlimited RPD)
+const GEMINI_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash"] as const;
+
 // PRIMARY: Gemini auto-sources current events (no web scraping)
 async function generateWithGemini(count: number): Promise<Question[]> {
   console.log(`[CurrentEvents:Gemini] Generating ${count} questions (auto-sourcing)...`);
   
   const prompt = buildCurrentEventsPrompt(count);
   
-  const response = await gemini.models.generateContent({
-    model: "gemini-3-pro-preview",
-    contents: prompt,
-  });
+  // Try each Gemini model in order until one works
+  for (const model of GEMINI_MODELS) {
+    try {
+      console.log(`[CurrentEvents:Gemini] Trying model: ${model}`);
+      
+      const response = await gemini.models.generateContent({
+        model,
+        contents: prompt,
+      });
+      
+      const responseText = response.text || "";
+      const parsed = parseQuestionsFromResponse(responseText, count);
+      const questions = convertToQuestions(parsed, count);
+      const finalQuestions = applyMCRatio(questions);
+      
+      // Log category distribution
+      const categories = finalQuestions.reduce((acc, q) => {
+        const cat = (q as any).category || "Unknown";
+        acc[cat] = (acc[cat] || 0) + 1;
+        return acc;
+      }, {} as Record<string, number>);
+      console.log(`[CurrentEvents:Gemini] Generated ${finalQuestions.length} questions with ${model}:`, categories);
+      
+      return finalQuestions;
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      console.log(`[CurrentEvents:Gemini] ${model} failed: ${errorMessage}`);
+      
+      // If rate limited (429), try next model
+      if (errorMessage.includes("429") || errorMessage.includes("RESOURCE_EXHAUSTED") || errorMessage.includes("quota")) {
+        console.log(`[CurrentEvents:Gemini] Rate limited on ${model}, trying fallback...`);
+        continue;
+      }
+      
+      // For other errors, also try next model
+      continue;
+    }
+  }
   
-  const responseText = response.text || "";
-  const parsed = parseQuestionsFromResponse(responseText, count);
-  const questions = convertToQuestions(parsed, count);
-  const finalQuestions = applyMCRatio(questions);
-  
-  // Log category distribution
-  const categories = finalQuestions.reduce((acc, q) => {
-    const cat = (q as any).category || "Unknown";
-    acc[cat] = (acc[cat] || 0) + 1;
-    return acc;
-  }, {} as Record<string, number>);
-  console.log(`[CurrentEvents:Gemini] Generated ${finalQuestions.length} questions:`, categories);
-  
-  return finalQuestions;
+  throw new Error("All Gemini models failed");
 }
 
 // FALLBACK 1: OpenAI generates current events
@@ -290,19 +314,35 @@ ANSWER QUALITY RULES:
 Return ONLY a valid JSON array:
 [{"question": "...", "correctAnswer": "...", "fullAnswer": "...", "explanation": "...", "wrongAnswers": ["...", "...", "..."]}]`;
 
-      const response = await gemini.models.generateContent({
-        model: "gemini-3-pro-preview",
-        contents: prompt,
-      });
-      
-      const responseText = response.text || "";
-      const parsed = parseQuestionsFromResponse(responseText, count);
-      const questions = convertToQuestions(parsed, count);
-      const finalQuestions = applyMCRatio(questions);
-      
-      if (finalQuestions.length > 0) {
-        console.log(`[CurrentEvents:Scrape] Generated ${finalQuestions.length} questions from ${subtopic}`);
-        return finalQuestions;
+      // Try each Gemini model in order
+      for (const model of GEMINI_MODELS) {
+        try {
+          console.log(`[CurrentEvents:Scrape] Trying ${model} for ${subtopic}...`);
+          
+          const response = await gemini.models.generateContent({
+            model,
+            contents: prompt,
+          });
+          
+          const responseText = response.text || "";
+          const parsed = parseQuestionsFromResponse(responseText, count);
+          const questions = convertToQuestions(parsed, count);
+          const finalQuestions = applyMCRatio(questions);
+          
+          if (finalQuestions.length > 0) {
+            console.log(`[CurrentEvents:Scrape] Generated ${finalQuestions.length} questions from ${subtopic} with ${model}`);
+            return finalQuestions;
+          }
+        } catch (modelError) {
+          const errorMessage = modelError instanceof Error ? modelError.message : String(modelError);
+          console.log(`[CurrentEvents:Scrape] ${model} failed for ${subtopic}: ${errorMessage}`);
+          
+          // If rate limited, try next model
+          if (errorMessage.includes("429") || errorMessage.includes("RESOURCE_EXHAUSTED") || errorMessage.includes("quota")) {
+            continue;
+          }
+          break; // Other errors, try next subtopic
+        }
       }
     } catch (error) {
       console.error(`[CurrentEvents:Scrape] Failed for ${subtopic}:`, error instanceof Error ? error.message : error);
