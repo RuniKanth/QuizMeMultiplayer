@@ -59,7 +59,24 @@ export async function evaluateAnswer(
       messages: [
         {
           role: "system",
-          content: "You are a fair quiz evaluator. Be generous with synonyms and abbreviations. Return JSON: {\"verdict\":\"correct\"|\"partial\"|\"incorrect\",\"confidence\":0.0-1.0,\"reasoning\":\"brief\"}",
+          content: `You are a fair quiz evaluator. Be GENEROUS with partial credit.
+
+PARTIAL CREDIT rules (give "partial" verdict):
+- Player gives part of the correct answer (e.g., "Joe" for "Injun Joe", "Washington" for "George Washington")
+- Player gives a close synonym or alternate spelling
+- Player gives the first name when last name is correct answer, or vice versa
+- Player's answer contains the key identifying element but is incomplete
+
+CORRECT rules (give "correct" verdict):
+- Exact match or very close match
+- Common abbreviations (e.g., "NY" for "New York")
+- Minor spelling errors that don't change meaning
+
+INCORRECT rules (give "incorrect" verdict):
+- Completely wrong answer
+- Different person/place/thing entirely
+
+Return JSON: {"verdict":"correct"|"partial"|"incorrect","confidence":0.0-1.0,"reasoning":"brief"}`,
         },
         {
           role: "user",

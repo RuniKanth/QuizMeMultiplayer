@@ -135,7 +135,7 @@ export function Quiz({
         <img 
           src={quizMeLogo} 
           alt="QuizMe Pro" 
-          className="h-10 w-auto"
+          className="h-16 w-auto"
           data-testid="img-logo-quiz"
         />
       </div>
@@ -147,7 +147,7 @@ export function Quiz({
           <img 
             src={quizMeLogo} 
             alt="QuizMe Pro" 
-            className="h-6 w-auto"
+            className="h-10 w-auto"
             data-testid="img-logo-quiz-mobile"
           />
           {/* Timer */}
