@@ -141,15 +141,17 @@ function applyMCRatio(questions: Question[]): Question[] {
 // Build the prompt for current events questions
 function buildCurrentEventsPrompt(count: number): string {
   const today = new Date();
-  const sevenDaysAgo = new Date(today.getTime() - 30 * 24 * 60 * 60 * 1000);
+  const thirtyDaysAgo = new Date(today.getTime() - 30 * 24 * 60 * 60 * 1000);
   const todayStr = today.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-  const sevenDaysAgoStr = sevenDaysAgo.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  const thirtyDaysAgoStr = thirtyDaysAgo.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  const currentYear = today.getFullYear();
   const randomSeed = Date.now().toString(36) + Math.random().toString(36).substring(2, 8);
   
   return `You are a current events trivia expert. Generate exactly ${count} UNIQUE, ACCURATE trivia questions about events from the LAST 30 DAYS.
 
 TODAY'S DATE: ${todayStr}
-VALID DATE RANGE: ${sevenDaysAgoStr} to ${todayStr}
+CURRENT YEAR: ${currentYear}
+VALID DATE RANGE: ${thirtyDaysAgoStr} to ${todayStr}
 Session ID: ${randomSeed}
 
 CATEGORY DISTRIBUTION (IMPORTANT):
@@ -160,11 +162,12 @@ Generate questions from these 4 categories with roughly equal distribution:
 4. POLITICS - Government, elections, policy, lawmakers, political events, legislation
 
 CRITICAL REQUIREMENTS:
-1. Questions MUST be about events that occurred between ${sevenDaysAgoStr} and ${todayStr}
+1. Questions MUST be about events that occurred between ${thirtyDaysAgoStr} and ${todayStr}
 2. DO NOT create questions about events older than 30 days
 3. You may use your knowledge of current events - search and find the most recent news
 4. Each answer should be 1-3 words maximum (names, numbers, teams, etc.)
 5. Include a "category" field with one of: "General News", "Entertainment", "Sports", "Politics"
+6. IMPORTANT: If a question mentions a date or month, ALWAYS include the year (e.g., "December 2024" NOT just "December")
 
 ANSWER QUALITY RULES:
 - Use CANONICAL/OFFICIAL names only (e.g., "Avatar: Fire and Ash" NOT "Avatar 3")
@@ -173,6 +176,7 @@ ANSWER QUALITY RULES:
 - For movies: use the full official title
 - For people: use "Last Name" only (e.g., "Trump" not "Donald Trump")
 - For teams: use the common team name (e.g., "Lakers" not "LA Lakers")
+- When referencing dates: ALWAYS include the year to avoid confusion (e.g., "on December 15, 2024" NOT "on December 15")
 
 Return ONLY a valid JSON array with exactly ${count} objects:
 [
@@ -255,14 +259,16 @@ async function generateWithWebScraping(count: number): Promise<Question[]> {
       }
       
       const today = new Date();
-      const sevenDaysAgo = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000);
+      const thirtyDaysAgo = new Date(today.getTime() - 30 * 24 * 60 * 60 * 1000);
       const todayStr = today.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-      const sevenDaysAgoStr = sevenDaysAgo.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+      const thirtyDaysAgoStr = thirtyDaysAgo.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+      const currentYear = today.getFullYear();
       
       const contentForAI = `
 SOURCE: ${subtopic}
 TODAY'S DATE: ${todayStr}
-VALID DATE RANGE: ${sevenDaysAgoStr} to ${todayStr}
+CURRENT YEAR: ${currentYear}
+VALID DATE RANGE: ${thirtyDaysAgoStr} to ${todayStr}
 
 HEADLINES:
 ${newsContent.headlines.map((h, i) => `${i + 1}. ${h}`).join('\n')}
@@ -271,7 +277,7 @@ ARTICLE CONTENT:
 ${newsContent.summaries.join('\n\n')}
       `.trim();
       
-      const prompt = `Based on the following scraped news content, create ${count} trivia questions about events from the LAST 7 DAYS.
+      const prompt = `Based on the following scraped news content, create ${count} trivia questions about events from the LAST 30 DAYS.
 
 ${contentForAI}
 
@@ -279,6 +285,7 @@ ANSWER QUALITY RULES:
 - Use CANONICAL/OFFICIAL names only
 - Wrong answers must be COMPLETELY DIFFERENT from correct answer
 - All 4 options must be MUTUALLY EXCLUSIVE
+- ALWAYS include the year when mentioning dates (e.g., "December 2024" NOT just "December")
 
 Return ONLY a valid JSON array:
 [{"question": "...", "correctAnswer": "...", "fullAnswer": "...", "explanation": "...", "wrongAnswers": ["...", "...", "..."]}]`;
