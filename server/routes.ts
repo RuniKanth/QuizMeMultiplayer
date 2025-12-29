@@ -554,10 +554,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
               state: gameManager.getState(),
             });
 
-            // Auto-start game when minimum player count is reached
+            // Auto-start game when maximum player count is reached
             const adminSettings = gameManager.getAdminSettings();
             const playerCount = gameManager.getState().players.length;
-            if (gameManager.canStartGame() && playerCount === adminSettings.minPlayers) {
+            if (gameManager.canStartGame() && playerCount === adminSettings.maxPlayers) {
               // Notify clients that we're preparing the game (loading questions)
               broadcast({ type: "game_preparing" });
               setTimeout(async () => {
