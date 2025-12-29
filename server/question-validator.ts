@@ -13,10 +13,19 @@ function shuffleArray<T>(array: T[]): T[] {
 }
 
 function needsMultipleChoiceConversion(question: Question): boolean {
+  // If it's already a valid multiple choice question with choices, skip
   if (question.type === "multiple_choice" && question.choices && question.choices.length >= 2) {
     return false;
   }
   
+  // IMPORTANT: Respect intentional text questions - don't convert them!
+  // Text questions are intentionally set to create a mix of question types
+  if (question.type === "text") {
+    return false;
+  }
+  
+  // Only convert questions that are marked as multiple_choice but missing choices
+  // or questions with undefined type that look like they should be MC
   const questionText = question.question.toLowerCase();
   const mcPhrases = [
     "which of the following",
@@ -25,29 +34,6 @@ function needsMultipleChoiceConversion(question: Question): boolean {
     "select the correct",
     "choose the correct",
     "pick the correct",
-    "is which of",
-    "was which of",
-    "are which of",
-    "were which of",
-    "which of the",
-    "which is",
-    "which was",
-    "which are",
-    "which were",
-    "which country",
-    "which city",
-    "which person",
-    "which year",
-    "which actor",
-    "which movie",
-    "which film",
-    "which artist",
-    "which band",
-    "which team",
-    "which sport",
-    "which animal",
-    "which planet",
-    "which element",
   ];
   
   const foundPhrase = mcPhrases.find(phrase => questionText.includes(phrase));
