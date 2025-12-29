@@ -202,8 +202,8 @@ Important: Return ONLY the JSON array, no other text.`;
 }
 
 // Gemini models with fallback chain (from user's Google AI Studio)
-// gemini-3-pro first, then gemini-2.5-pro, then gemini-2.0-flash (user has unlimited RPD for this)
-const GEMINI_MODELS = ["gemini-3-pro", "gemini-2.5-pro", "gemini-2.0-flash"] as const;
+// gemini-3-pro-preview first, then gemini-2.5-pro, then gemini-2.0-flash (user has unlimited RPD for this)
+const GEMINI_MODELS = ["gemini-3-pro-preview", "gemini-2.5-pro", "gemini-2.0-flash"] as const;
 
 // News categories for Perplexity search
 const NEWS_SEARCH_QUERIES = [

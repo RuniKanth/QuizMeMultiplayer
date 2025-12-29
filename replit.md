@@ -31,7 +31,7 @@ QuizMe Pro is a real-time multiplayer trivia game designed for corporate team bu
 3. **Trivia APIs only** (Final fallback) - Game continues with 100% trivia if grounded sources fail
 
 **Gemini Model Chain:**
-- gemini-3-pro → gemini-2.5-pro → gemini-2.0-flash (unlimited RPD)
+- gemini-3-pro-preview → gemini-2.5-pro → gemini-2.0-flash (unlimited RPD)
 
 **Key Files:**
 - `server/current-events-service.ts` - Perplexity retrieval + Gemini question generation
