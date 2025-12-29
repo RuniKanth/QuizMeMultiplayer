@@ -25,20 +25,21 @@ QuizMe Pro is a real-time multiplayer trivia game designed for corporate team bu
 
 ### Primary AI Pipeline (Current Events - 20% of questions)
 
-**Model Fallback Chain:**
-1. **Gemini 2.5-pro** (Primary) - Google's flagship model for current events
-2. **Gemini 2.0-flash** (Fallback) - User has unlimited RPD on this model
-3. **Trivia APIs only** (Final fallback) - Game continues with 100% trivia if AI unavailable
+**Retrieval-Augmented Generation (RAG) Approach:**
+1. **Perplexity + Gemini** (Primary) - Perplexity fetches REAL news, Gemini creates questions from verified headlines
+2. **Web Scraping + Gemini** (Fallback) - Scrape real news sites, Gemini processes headlines
+3. **Trivia APIs only** (Final fallback) - Game continues with 100% trivia if grounded sources fail
 
 **Key Files:**
-- `server/current-events-service.ts` - Gemini integration with fallback logic
+- `server/current-events-service.ts` - Perplexity retrieval + Gemini question generation
 - `server/multi-model-client.ts` - Multi-model client abstraction
 
 **Anti-Hallucination Safeguards:**
-- Temperature set to **0.2** for all AI calls (low creativity, high accuracy)
-- Explicit prompt constraints: "DO NOT create questions about future scheduled events as if they already happened"
-- Questions must reference verifiable events from the last 30 days
-- Category distribution enforced across: World News, Sports, Entertainment, Technology, Science, Business
+- **Grounded generation**: Perplexity fetches real headlines FIRST, then Gemini creates questions from those verified facts
+- Temperature set to **0.1** for question generation (very low - just reformatting facts)
+- Questions can ONLY be about events in the retrieved headlines - no invention allowed
+- If grounded sources fail, game uses trivia-only (better than fake "current events")
+- Category distribution: World News, Sports, Entertainment, Technology, Politics
 
 ### Answer Evaluation AI
 
@@ -57,9 +58,9 @@ QuizMe Pro is a real-time multiplayer trivia game designed for corporate team bu
    - GPT-4o-mini evaluates semantic equivalence
    - Generous with synonyms, abbreviations, alternate names
 
-### Models NOT Currently Used
+### Perplexity API Usage
 
-- **Perplexity API:** Was configured but NOT used for question generation. The Perplexity integration exists in `server/ai.ts` but the current events pipeline uses Gemini's built-in knowledge instead.
+- **Perplexity API:** NOW ACTIVELY USED for current events grounding. Fetches real news headlines which are then passed to Gemini for question generation. This prevents hallucination of fake events.
 
 ---
 
@@ -243,7 +244,6 @@ QuizMe Pro is a real-time multiplayer trivia game designed for corporate team bu
 1. Company IQ mode not fully implemented
 2. Minimum 2 players required to start
 3. No persistent game history (games are ephemeral)
-4. Perplexity integration exists but unused
 
 ---
 

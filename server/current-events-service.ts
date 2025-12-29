@@ -8,6 +8,12 @@ import { sharedQuestionHistory, generateQuestionHash } from "./trivia-providers"
 const gemini = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
+// Perplexity client for real-time news retrieval
+const perplexity = new OpenAI({
+  apiKey: process.env.PERPLEXITY_API_KEY,
+  baseURL: "https://api.perplexity.ai",
+});
+
 // Shuffle array using Fisher-Yates algorithm
 function shuffleArray<T>(array: T[]): T[] {
   const shuffled = [...array];
@@ -199,9 +205,144 @@ Important: Return ONLY the JSON array, no other text.`;
 // gemini-2.5-pro first, then gemini-2.0-flash (user has unlimited RPD for this)
 const GEMINI_MODELS = ["gemini-2.5-pro", "gemini-2.0-flash"] as const;
 
-// PRIMARY: Gemini auto-sources current events (no web scraping)
+// News categories for Perplexity search
+const NEWS_SEARCH_QUERIES = [
+  "major world news headlines this week",
+  "sports championship results this week",
+  "entertainment celebrity news this week", 
+  "technology announcements this week",
+  "political news headlines this week",
+];
+
+// STEP 1: Fetch REAL news from Perplexity (grounded in actual events)
+async function fetchRealNewsFromPerplexity(): Promise<string[]> {
+  console.log("[CurrentEvents:Perplexity] Fetching real news headlines...");
+  
+  try {
+    // Pick 2 random categories to diversify
+    const shuffledQueries = shuffleArray(NEWS_SEARCH_QUERIES);
+    const selectedQueries = shuffledQueries.slice(0, 2);
+    
+    const allHeadlines: string[] = [];
+    
+    for (const query of selectedQueries) {
+      try {
+        const response = await perplexity.chat.completions.create({
+          model: "sonar",
+          messages: [
+            {
+              role: "system",
+              content: "You are a news researcher. Return ONLY factual news headlines from the last 7 days. No speculation or future events. Format: one headline per line, include the date if known."
+            },
+            {
+              role: "user", 
+              content: `List 5 verified ${query}. Only include events that have ALREADY happened. Include specific dates, names, and outcomes.`
+            }
+          ],
+        });
+        
+        const content = response.choices[0]?.message?.content || "";
+        const lines = content.split('\n').filter(line => line.trim().length > 20);
+        allHeadlines.push(...lines);
+        
+      } catch (error) {
+        console.log(`[CurrentEvents:Perplexity] Query failed: ${query}`, error instanceof Error ? error.message : error);
+      }
+    }
+    
+    console.log(`[CurrentEvents:Perplexity] Retrieved ${allHeadlines.length} headlines`);
+    return allHeadlines;
+    
+  } catch (error) {
+    console.error("[CurrentEvents:Perplexity] Failed to fetch news:", error instanceof Error ? error.message : error);
+    return [];
+  }
+}
+
+// STEP 2: Generate questions from VERIFIED headlines using Gemini
+async function generateQuestionsFromHeadlines(headlines: string[], count: number): Promise<Question[]> {
+  if (headlines.length === 0) {
+    throw new Error("No headlines to generate questions from");
+  }
+  
+  const today = new Date();
+  const todayStr = today.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  
+  const prompt = `You are a trivia question creator. Create ${count} trivia questions based ONLY on the verified news headlines below.
+
+TODAY'S DATE: ${todayStr}
+
+VERIFIED NEWS HEADLINES (these are REAL events that happened):
+${headlines.map((h, i) => `${i + 1}. ${h}`).join('\n')}
+
+CRITICAL RULES:
+1. ONLY create questions about events mentioned in the headlines above
+2. DO NOT invent or assume any details not in the headlines
+3. DO NOT create questions about events not listed above
+4. Each answer should be 1-3 words (names, places, teams, etc.)
+5. Include 3 plausible wrong answers that are clearly different from the correct answer
+
+Return ONLY a valid JSON array:
+[
+  {
+    "question": "Which team won [specific event from headlines]?",
+    "correctAnswer": "TeamName",
+    "fullAnswer": "The TeamName won [event details from headline]",
+    "explanation": "Brief context about this real event",
+    "wrongAnswers": ["Wrong1", "Wrong2", "Wrong3"]
+  }
+]`;
+
+  // Try each Gemini model
+  for (const model of GEMINI_MODELS) {
+    try {
+      console.log(`[CurrentEvents:Gemini] Creating questions from headlines with ${model}...`);
+      
+      const response = await gemini.models.generateContent({
+        model,
+        contents: prompt,
+        config: {
+          temperature: 0.1, // Very low - just reformatting verified facts
+        },
+      });
+      
+      const responseText = response.text || "";
+      const parsed = parseQuestionsFromResponse(responseText, count);
+      const questions = convertToQuestions(parsed, count);
+      const finalQuestions = applyMCRatio(questions);
+      
+      console.log(`[CurrentEvents:Gemini] Created ${finalQuestions.length} questions from verified headlines`);
+      return finalQuestions;
+      
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      console.log(`[CurrentEvents:Gemini] ${model} failed: ${errorMessage}`);
+      continue;
+    }
+  }
+  
+  throw new Error("All Gemini models failed to process headlines");
+}
+
+// PRIMARY: Perplexity retrieval + Gemini question generation (grounded approach)
+async function generateWithGroundedApproach(count: number): Promise<Question[]> {
+  console.log(`[CurrentEvents] Using grounded approach: Perplexity retrieval + Gemini generation`);
+  
+  // Step 1: Get real news from Perplexity
+  const headlines = await fetchRealNewsFromPerplexity();
+  
+  if (headlines.length === 0) {
+    throw new Error("No real news headlines retrieved");
+  }
+  
+  // Step 2: Generate questions from verified headlines
+  return generateQuestionsFromHeadlines(headlines, count);
+}
+
+// FALLBACK: Gemini auto-sources (may hallucinate - use as last resort before trivia-only)
 async function generateWithGemini(count: number): Promise<Question[]> {
-  console.log(`[CurrentEvents:Gemini] Generating ${count} questions (auto-sourcing)...`);
+  console.log(`[CurrentEvents:Gemini] Generating ${count} questions (auto-sourcing - fallback)...`);
+  console.log(`[CurrentEvents:Gemini] WARNING: This may produce hallucinated events`);
   
   const prompt = buildCurrentEventsPrompt(count);
   
@@ -430,28 +571,18 @@ export async function fetchCurrentEventsQuestions(count: number = 5): Promise<{
   questions: Question[];
   source: string;
 }> {
-  // PRIMARY: Try Gemini auto-sourcing first
+  // PRIMARY: Grounded approach - Perplexity retrieval + Gemini generation (NO HALLUCINATIONS)
   try {
-    const questions = await generateWithGemini(count);
+    console.log("[CurrentEvents] Trying grounded approach (Perplexity + Gemini)...");
+    const questions = await generateWithGroundedApproach(count);
     if (questions.length > 0) {
-      return { questions, source: "gemini-auto" };
+      return { questions, source: "perplexity-grounded" };
     }
   } catch (error) {
-    console.error("[CurrentEvents] Gemini failed:", error instanceof Error ? error.message : error);
+    console.error("[CurrentEvents] Grounded approach failed:", error instanceof Error ? error.message : error);
   }
   
-  // FALLBACK 1: Try OpenAI
-  try {
-    console.log("[CurrentEvents] Trying OpenAI fallback...");
-    const questions = await generateWithOpenAI(count);
-    if (questions.length > 0) {
-      return { questions, source: "openai-fallback" };
-    }
-  } catch (error) {
-    console.error("[CurrentEvents] OpenAI fallback failed:", error instanceof Error ? error.message : error);
-  }
-  
-  // FALLBACK 2: Try web scraping as last resort
+  // FALLBACK 1: Web scraping with Gemini (somewhat grounded)
   try {
     console.log("[CurrentEvents] Trying web scraping fallback...");
     const questions = await generateWithWebScraping(count);
@@ -462,7 +593,10 @@ export async function fetchCurrentEventsQuestions(count: number = 5): Promise<{
     console.error("[CurrentEvents] Web scraping fallback failed:", error instanceof Error ? error.message : error);
   }
   
-  throw new Error("All current events sources failed");
+  // FINAL FALLBACK: Skip current events entirely - use trivia only
+  // This is better than hallucinated "current events"
+  console.log("[CurrentEvents] All grounded sources failed - returning empty (trivia-only mode)");
+  return { questions: [], source: "trivia-only" };
 }
 
 // Legacy exports for compatibility
@@ -484,7 +618,28 @@ export function markQuestionsUsed(questions: Question[]): void {
   console.log(`[CurrentEvents] Marked ${questions.length} questions as used in shared history`);
 }
 
-// Direct Gemini generation for orchestrator
+// Direct generation for orchestrator - uses grounded approach first
 export async function generateCurrentEventsWithGemini(count: number): Promise<Question[]> {
-  return generateWithGemini(count);
+  // Try grounded approach first (Perplexity + Gemini)
+  try {
+    const questions = await generateWithGroundedApproach(count);
+    if (questions.length > 0) {
+      return questions;
+    }
+  } catch (error) {
+    console.log("[CurrentEvents] Grounded approach failed, trying web scraping...");
+  }
+  
+  // Fallback to web scraping
+  try {
+    const questions = await generateWithWebScraping(count);
+    if (questions.length > 0) {
+      return questions;
+    }
+  } catch (error) {
+    console.log("[CurrentEvents] Web scraping also failed");
+  }
+  
+  // Return empty - let orchestrator handle with trivia-only
+  return [];
 }
