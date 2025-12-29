@@ -319,11 +319,11 @@ export function Quiz({
                       </div>
                     ) : (
                       /* Text Input Questions */
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-col gap-2 md:flex-row md:items-center">
                         <Input
                           data-testid={`input-answer-${index}`}
                           type="text"
-                          placeholder="Your answer..."
+                          placeholder="Type your answer..."
                           value={answers[question.id] || ""}
                           onChange={(e) => {
                             setAnswers({ ...answers, [question.id]: e.target.value });
@@ -334,7 +334,7 @@ export function Quiz({
                               handleSubmit(question.id);
                             }
                           }}
-                          className={`h-12 text-lg flex-1 ${
+                          className={`h-12 text-lg w-full md:flex-1 ${
                             isAnswered
                               ? isCorrect
                                 ? "border-2 border-green-500"
@@ -351,7 +351,7 @@ export function Quiz({
                             data-testid={`button-submit-${index}`}
                             onClick={() => handleSubmit(question.id)}
                             disabled={!answers[question.id]?.trim() || timeLeft === 0}
-                            className="px-8 py-3 font-semibold"
+                            className="w-full md:w-auto px-8 py-3 font-semibold"
                           >
                             Submit
                           </Button>
