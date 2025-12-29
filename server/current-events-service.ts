@@ -216,6 +216,12 @@ const NEWS_SEARCH_QUERIES = [
 
 // STEP 1: Fetch REAL news from Perplexity (grounded in actual events)
 async function fetchRealNewsFromPerplexity(): Promise<string[]> {
+  // Skip if Perplexity not configured
+  if (!process.env.PERPLEXITY_API_KEY) {
+    console.log("[CurrentEvents:Perplexity] API key not configured, skipping");
+    return [];
+  }
+  
   console.log("[CurrentEvents:Perplexity] Fetching real news headlines...");
   
   try {
