@@ -554,8 +554,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
               state: gameManager.getState(),
             });
 
-            // Auto-start game when 2nd player joins
-            if (gameManager.canStartGame() && gameManager.getState().players.length === 2) {
+            // Auto-start game when minimum player count is reached
+            const adminSettings = gameManager.getAdminSettings();
+            const playerCount = gameManager.getState().players.length;
+            if (gameManager.canStartGame() && playerCount === adminSettings.minPlayers) {
               // Notify clients that we're preparing the game (loading questions)
               broadcast({ type: "game_preparing" });
               setTimeout(async () => {
@@ -566,11 +568,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
 
           case "start_game": {
-            // Manual start game (kept for backwards compatibility but auto-start happens on 2nd player join)
+            // Manual start game (kept for backwards compatibility)
+            const settings = gameManager.getAdminSettings();
             if (!gameManager.canStartGame()) {
               sendToClient(ws, {
                 type: "error",
-                message: "Need 2-4 players to start",
+                message: `Need ${settings.minPlayers}-${settings.maxPlayers} players to start`,
               });
               return;
             }
