@@ -9,7 +9,7 @@ interface ResultsProps {
   players: Player[];
   winners: Player[];
   questions: Array<{ id: string; question: string; correctAnswer: string }>;
-  onPlayAgain: () => void;
+  onPlayAgain?: () => void;
   postGameInsights: string | null;
   isLoadingNewGame?: boolean;
 }
@@ -174,22 +174,24 @@ export function Results({ players, winners, questions, onPlayAgain, postGameInsi
           </div>
         </Card>
 
-        <Button
-          data-testid="button-play-again"
-          onClick={onPlayAgain}
-          size="lg"
-          className="px-12 py-6 text-lg font-semibold uppercase tracking-wide"
-          disabled={isLoadingNewGame}
-        >
-          {isLoadingNewGame ? (
-            <>
-              <Loader2 className="w-5 h-5 mr-2 animate-spin" />
-              We are getting things ready...
-            </>
-          ) : (
-            "Play Again"
-          )}
-        </Button>
+        {onPlayAgain && (
+          <Button
+            data-testid="button-play-again"
+            onClick={onPlayAgain}
+            size="lg"
+            className="px-12 py-6 text-lg font-semibold uppercase tracking-wide"
+            disabled={isLoadingNewGame}
+          >
+            {isLoadingNewGame ? (
+              <>
+                <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+                We are getting things ready...
+              </>
+            ) : (
+              "Play Again"
+            )}
+          </Button>
+        )}
 
         <style>{`
           @keyframes fadeIn {

@@ -270,7 +270,18 @@ export default function Home() {
         return <TopicReveal topics={gameState.selectedTopics} countdownStartTime={gameState.countdownStartTime} />;
 
       case "quiz":
-        return currentPlayerId && gameState.quizStartTime ? (
+        // If player hasn't joined but game is in quiz phase, show a message
+        if (!currentPlayerId) {
+          return (
+            <div className="flex flex-col items-center justify-center min-h-screen p-4">
+              <div className="text-center space-y-4">
+                <h2 className="text-2xl font-bold text-foreground">Game In Progress</h2>
+                <p className="text-muted-foreground">A game is currently in progress. Please wait for it to finish.</p>
+              </div>
+            </div>
+          );
+        }
+        return gameState.quizStartTime ? (
           <Quiz
             questions={gameState.questions}
             players={gameState.players}
@@ -285,12 +296,13 @@ export default function Home() {
         ) : null;
 
       case "results":
+        // If player hasn't joined but game is in results phase, still show results as spectator
         return (
           <Results
             players={gameState.players}
             winners={winners}
             questions={gameState.questions}
-            onPlayAgain={handlePlayAgain}
+            onPlayAgain={currentPlayerId ? handlePlayAgain : undefined}
             postGameInsights={postGameInsights}
             isLoadingNewGame={isLoadingNewGame}
           />
