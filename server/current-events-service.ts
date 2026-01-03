@@ -572,36 +572,24 @@ function decodeHTMLEntities(text: string): string {
   return decoded;
 }
 
-// Main entry point with fallback chain
+// Main entry point - uses Gemini directly for current events
 export async function fetchCurrentEventsQuestions(count: number = 5): Promise<{
   questions: Question[];
   source: string;
 }> {
-  // PRIMARY: Grounded approach - Perplexity retrieval + Gemini generation (NO HALLUCINATIONS)
+  // Use Gemini directly for current events generation
   try {
-    console.log("[CurrentEvents] Trying grounded approach (Perplexity + Gemini)...");
-    const questions = await generateWithGroundedApproach(count);
-    if (questions.length > 0) {
-      return { questions, source: "perplexity-grounded" };
-    }
-  } catch (error) {
-    console.error("[CurrentEvents] Grounded approach failed:", error instanceof Error ? error.message : error);
-  }
-  
-  // FALLBACK 1: Web scraping with Gemini (somewhat grounded)
-  try {
-    console.log("[CurrentEvents] Trying web scraping fallback...");
+    console.log("[CurrentEvents] Generating current events questions with Gemini...");
     const questions = await generateWithWebScraping(count);
     if (questions.length > 0) {
-      return { questions, source: "scrape-fallback" };
+      return { questions, source: "gemini-direct" };
     }
   } catch (error) {
-    console.error("[CurrentEvents] Web scraping fallback failed:", error instanceof Error ? error.message : error);
+    console.error("[CurrentEvents] Gemini generation failed:", error instanceof Error ? error.message : error);
   }
   
-  // FINAL FALLBACK: Skip current events entirely - use trivia only
-  // This is better than hallucinated "current events"
-  console.log("[CurrentEvents] All grounded sources failed - returning empty (trivia-only mode)");
+  // FALLBACK: Skip current events entirely - use trivia only
+  console.log("[CurrentEvents] Generation failed - returning empty (trivia-only mode)");
   return { questions: [], source: "trivia-only" };
 }
 
@@ -624,26 +612,16 @@ export function markQuestionsUsed(questions: Question[]): void {
   console.log(`[CurrentEvents] Marked ${questions.length} questions as used in shared history`);
 }
 
-// Direct generation for orchestrator - uses grounded approach first
+// Direct generation for orchestrator - uses Gemini directly (no Perplexity dependency)
 export async function generateCurrentEventsWithGemini(count: number): Promise<Question[]> {
-  // Try grounded approach first (Perplexity + Gemini)
-  try {
-    const questions = await generateWithGroundedApproach(count);
-    if (questions.length > 0) {
-      return questions;
-    }
-  } catch (error) {
-    console.log("[CurrentEvents] Grounded approach failed, trying web scraping...");
-  }
-  
-  // Fallback to web scraping
+  // Use Gemini directly for current events generation
   try {
     const questions = await generateWithWebScraping(count);
     if (questions.length > 0) {
       return questions;
     }
   } catch (error) {
-    console.log("[CurrentEvents] Web scraping also failed");
+    console.log("[CurrentEvents] Gemini generation failed");
   }
   
   // Return empty - let orchestrator handle with trivia-only

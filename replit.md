@@ -25,23 +25,21 @@ QuizMe Pro is a real-time multiplayer trivia game designed for corporate team bu
 
 ### Primary AI Pipeline (Current Events - 20% of questions)
 
-**Retrieval-Augmented Generation (RAG) Approach:**
-1. **Perplexity + Gemini** (Primary) - Perplexity fetches REAL news, Gemini creates questions from verified headlines
-2. **Web Scraping + Gemini** (Fallback) - Scrape real news sites, Gemini processes headlines
-3. **Trivia APIs only** (Final fallback) - Game continues with 100% trivia if grounded sources fail
+**Gemini-Powered Generation:**
+1. **Gemini Direct** (Primary) - Gemini generates current events questions using its built-in knowledge of recent news
+2. **Trivia APIs only** (Fallback) - Game continues with 100% trivia if Gemini fails
 
 **Gemini Model Chain:**
 - gemini-3-pro-preview → gemini-2.5-pro → gemini-2.0-flash (unlimited RPD)
 
 **Key Files:**
-- `server/current-events-service.ts` - Perplexity retrieval + Gemini question generation
+- `server/current-events-service.ts` - Gemini-powered current events generation
 - `server/multi-model-client.ts` - Multi-model client abstraction
 
 **Anti-Hallucination Safeguards:**
-- **Grounded generation**: Perplexity fetches real headlines FIRST, then Gemini creates questions from those verified facts
-- Temperature set to **0.1** for question generation (very low - just reformatting facts)
-- Questions can ONLY be about events in the retrieved headlines - no invention allowed
-- If grounded sources fail, game uses trivia-only (better than fake "current events")
+- Temperature set to **0.1-0.2** for question generation (very low - reduces creative fabrication)
+- Prompts explicitly forbid creating questions about future events as if they happened
+- If Gemini fails, game uses trivia-only (better than potentially fake "current events")
 - Category distribution: World News, Sports, Entertainment, Technology, Politics
 
 ### Answer Evaluation AI
@@ -61,9 +59,10 @@ QuizMe Pro is a real-time multiplayer trivia game designed for corporate team bu
    - GPT-4o-mini evaluates semantic equivalence
    - Generous with synonyms, abbreviations, alternate names
 
-### Perplexity API Usage
+### Perplexity API (Not Currently Used)
 
-- **Perplexity API:** NOW ACTIVELY USED for current events grounding. Fetches real news headlines which are then passed to Gemini for question generation. This prevents hallucination of fake events.
+- Perplexity integration is configured but not active (no API key provided)
+- If a Perplexity key is added in the future, the system can use it for grounded headline retrieval
 
 ---
 
