@@ -46,9 +46,9 @@ export function Quiz({
 
   // Dynamic timer based on question count: ≤5=60s, 6-10=90s, 11-15=110s
   const getQuizDuration = (questionCount: number): number => {
-    if (questionCount <= 5) return 60;
+    if (questionCount <= 5) return 90;
     if (questionCount <= 10) return 90;
-    return 110;
+    return 90;
   };
 
   const quizDuration = getQuizDuration(questions.length);
