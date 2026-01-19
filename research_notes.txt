@@ -1,0 +1,2 @@
+// Placeholder for search query to avoid syntax error in tool call logic if I were to use semantic search.
+// But I will use grep instead since it's more precise for this.

@@ -1,3 +1,4 @@
+import "./env";
 import { GoogleGenAI } from "@google/genai";
 import OpenAI from "openai";
 import type { Question, CurrentEventsSubtopic, QuestionType } from "@shared/schema";

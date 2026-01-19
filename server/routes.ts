@@ -1,3 +1,4 @@
+import "./env";
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { WebSocketServer, WebSocket } from "ws";
@@ -255,6 +256,70 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
   };
 
+  // Quiz end handler that can be called by timer or when everyone finishes
+  const handleQuizEnd = () => {
+    if (quizTimer) {
+      clearTimeout(quizTimer);
+      quizTimer = null;
+    }
+
+    // Only proceed if we are actually in the quiz phase
+    if (gameManager.getPhase() !== "quiz") return;
+
+    console.log("[GameFlow] Ending quiz and calculating results");
+
+    // Check if anyone actually played
+    const state = gameManager.getState();
+    const anyoneAnswered = state.players.some(p => Object.keys(p.answers).length > 0);
+
+    // Clear the in-progress flag since game is ending
+    startGameInProgress = false;
+
+    if (!anyoneAnswered) {
+      // No one played, just reset the game
+      console.log("No one submitted answers, resetting game");
+      gameManager.reset();
+
+      broadcast({
+        type: "game_state",
+        state: gameManager.getState(),
+      });
+      return;
+    }
+
+    const winners = gameManager.endQuiz();
+
+    // After endQuiz(), phase is set to "results", so getState() will include correct answers
+    const resultsState = gameManager.getState();
+
+    // Debug logging
+    console.log("[DEBUG] Sending game_end with questions:", resultsState.questions.map(q => ({ id: q.id, question: q.question.substring(0, 50), correctAnswer: q.correctAnswer })));
+
+    broadcast({
+      type: "game_end",
+      winners,
+      questions: resultsState.questions, // Now includes correct answers because phase is "results"
+    });
+
+    broadcast({
+      type: "game_state",
+      state: resultsState, // Also includes correct answers because phase is "results"
+    });
+
+    // Generate and broadcast AI post-game insights
+    generatePostGameInsights(
+      resultsState.players,
+      resultsState.questions
+    ).then((insights) => {
+      broadcast({
+        type: "post_game_insights",
+        insights,
+      });
+    }).catch(err => {
+      console.error("[AI] Failed to generate post-game insights:", err);
+    });
+  };
+
   // Send to specific client
   const sendToClient = (client: WebSocket, message: WSServerMessage) => {
     if (client.readyState === WebSocket.OPEN) {
@@ -441,65 +506,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
           startTime: quizStartTime,
         });
 
-        // Dynamic timer based on question count: ≤5=60s, 6-10=90s, 11-15=110s
-        const questionCount = questionsWithoutAnswers.length;
-        const quizDurationMs = questionCount <= 5 ? 60000 : questionCount <= 10 ? 90000 : 110000;
-        console.log(`[GameFlow] Quiz duration: ${quizDurationMs / 1000}s for ${questionCount} questions`);
-        
-        quizTimer = setTimeout(() => {
-          quizTimer = null;
-          
-          // Check if anyone actually played
-          const state = gameManager.getState();
-          const anyoneAnswered = state.players.some(p => Object.keys(p.answers).length > 0);
-          
-          // Clear the in-progress flag since game is ending
-          startGameInProgress = false;
-          
-          if (!anyoneAnswered) {
-            // No one played, just reset the game
-            console.log("No one submitted answers, resetting game");
-            gameManager.reset();
-            
-            broadcast({
-              type: "game_state",
-              state: gameManager.getState(),
-            });
-            return;
-          }
-          
-          const winners = gameManager.endQuiz();
-          
-          // After endQuiz(), phase is set to "results", so getState() will include correct answers
-          const resultsState = gameManager.getState();
-          
-          // Debug logging
-          console.log("[DEBUG] Sending game_end with questions:", resultsState.questions.map(q => ({ id: q.id, question: q.question.substring(0, 50), correctAnswer: q.correctAnswer })));
-          
-          broadcast({
-            type: "game_end",
-            winners,
-            questions: resultsState.questions, // Now includes correct answers because phase is "results"
-          });
+        // All game timers synchronized to 600s (10 minutes)
+        const quizDurationMs = 100000;
+        console.log(`[GameFlow] Quiz started with ${quizDurationMs / 1000}s timer for ${questionsWithoutAnswers.length} questions`);
 
-          broadcast({
-            type: "game_state",
-            state: resultsState, // Also includes correct answers because phase is "results"
-          });
-
-          // Generate and broadcast AI post-game insights (Option 1: AI Game Master)
-          generatePostGameInsights(
-            resultsState.players,
-            resultsState.questions
-          ).then((insights) => {
-            broadcast({
-              type: "post_game_insights",
-              insights,
-            });
-          }).catch(err => {
-            console.error("[AI] Failed to generate post-game insights:", err);
-          });
-        }, quizDurationMs);
+        quizTimer = setTimeout(handleQuizEnd, quizDurationMs);
       }, 3000); // 3 second countdown showing topics
     } catch (error) {
       // Clear the in-progress flag on error
@@ -656,6 +667,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
               }).catch(err => {
                 console.error("[AI] Failed to generate explanation:", err);
               });
+
+              // Check if all players have answered all questions to end quiz early
+              const currentState = gameManager.getState();
+              const totalQuestions = currentState.questions.length;
+              const allPlayersFinished = currentState.players.every(p => {
+                const answeredCount = Object.keys(p.answers).length;
+                console.log(`[GameFlow] Player ${p.name}: ${answeredCount}/${totalQuestions} answered`);
+                return answeredCount === totalQuestions;
+              });
+              
+              if (allPlayersFinished && currentState.players.length > 0) {
+                console.log("[GameFlow] All players finished all questions. Ending quiz early.");
+                handleQuizEnd();
+              }
 
             } catch (error) {
               console.error("Error submitting answer:", error);

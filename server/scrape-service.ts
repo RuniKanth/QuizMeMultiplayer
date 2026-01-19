@@ -1,3 +1,4 @@
+import "./env";
 import OpenAI from "openai";
 import type { Question, QuestionType } from "@shared/schema";
 import { randomUUID } from "crypto";

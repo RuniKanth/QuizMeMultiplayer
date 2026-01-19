@@ -4,3 +4,11 @@ dist
 server/public
 vite.config.ts.*
 *.tar.gz
+.env
+.env.*
+.env.local
+.envrc
+.env.development
+.env.production
+.env.test
+.env.staging

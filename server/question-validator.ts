@@ -1,3 +1,4 @@
+import "./env";
 import { GoogleGenAI } from "@google/genai";
 import type { Question } from "@shared/schema";
 

@@ -44,11 +44,9 @@ export function Quiz({
   const typingTimeoutsRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const currentlyTypingRef = useRef<Set<string>>(new Set());
 
-  // Dynamic timer based on question count: ≤5=60s, 6-10=90s, 11-15=110s
+  // Dynamic timer based on question count: ≤10=600s, >10=600s
   const getQuizDuration = (questionCount: number): number => {
-    if (questionCount <= 5) return 90;
-    if (questionCount <= 10) return 90;
-    return 90;
+    return 100;
   };
 
   const quizDuration = getQuizDuration(questions.length);

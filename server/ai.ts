@@ -1,3 +1,4 @@
+import "./env";
 import OpenAI from "openai";
 
 // Using javascript_openai blueprint
